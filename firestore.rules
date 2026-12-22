@@ -119,5 +119,9 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+
+    match /emailJobs/{jobId} {
+      allow read, write: if false;
+    }
   }
 }

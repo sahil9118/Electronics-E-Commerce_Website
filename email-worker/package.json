@@ -1,0 +1,16 @@
+{
+  "name": "electromart-email-worker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Order email delivery from Firestore through Brevo, hosted outside Firebase Functions",
+  "main": "worker.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node worker.js",
+    "start:local": "node --env-file=.env worker.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.5.0"
+  }
+}

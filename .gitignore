@@ -1,6 +1,7 @@
 serviceAccountKey.json
 .env
 .env.*
+!.env.example
 functions/.env
 **/*-firebase-adminsdk-*.json
 *.pem
