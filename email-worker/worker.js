@@ -1,7 +1,6 @@
 const http = require('node:http');
-const crypto = require('node:crypto');
 const admin = require('firebase-admin');
-const { eventsForOrder } = require('./order-emails');
+const { eventsForOrder, jobId } = require('./order-emails');
 const { sendBrevoEmail } = require('./brevo');
 
 const required = ['BREVO_API_KEY', 'BREVO_SENDER_EMAIL', 'EMAIL_START_AT', 'STORE_URL'];
@@ -24,19 +23,15 @@ const includeDemo = process.env.SEND_DEMO_EMAILS === 'true';
 let queueRunning = false;
 let listenerReady = false;
 
-function jobId(orderId, type) {
-  return crypto.createHash('sha256').update(`${orderId}\0${type}`).digest('hex');
-}
-
 async function enqueueForOrder(snapshot) {
   const order = { id: snapshot.id, ...snapshot.data() };
   const orderId = order.orderId || snapshot.id;
   for (const event of eventsForOrder(order, activationTime, includeDemo)) {
-    const ref = jobs.doc(jobId(orderId, event.type));
+    const ref = jobs.doc(jobId(orderId, event));
     await db.runTransaction(async (transaction) => {
       if ((await transaction.get(ref)).exists) return;
       transaction.create(ref, {
-        orderId, eventType: event.type, eventAt: event.at,
+        orderId, eventType: event.type, eventAt: event.at, eventIndex: event.index,
         to: order.customerEmail, state: 'pending', attempts: 0,
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       });

@@ -30,3 +30,13 @@ test('reports provider rejection without leaking the key', async () => {
     async () => ({ ok: false, status: 403 })
   ), (error) => error.status === 403 && !error.message.includes('private-key'));
 });
+
+test('treats a Brevo idempotency replay as already accepted', async () => {
+  const result = await sendBrevoEmail(
+    { apiKey: 'test-key', senderEmail: 'orders@example.com', storeUrl: 'https://example.com' },
+    { to: 'buyer@example.com', eventType: 'Cancelled' },
+    { orderId: 'ORD-123' }, 'a'.repeat(64),
+    async () => ({ ok: false, status: 400, json: async () => ({ code: 'duplicate_parameter' }) })
+  );
+  assert.equal(result.duplicateAccepted, true);
+});

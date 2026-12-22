@@ -28,6 +28,12 @@ async function sendBrevoEmail(config, job, order, id, fetchImpl = fetch) {
     });
   } finally { clearTimeout(timeout); }
   if (!response.ok) {
+    // Brevo reports a replay within its idempotency window as a 400. The
+    // original request was accepted, so this job can be marked complete.
+    if (response.status === 400) {
+      const body = await response.json().catch(() => ({}));
+      if (body.code === 'duplicate_parameter') return { messageId: '', duplicateAccepted: true };
+    }
     const error = new Error(`Brevo HTTP ${response.status}`);
     error.status = response.status;
     throw error;
