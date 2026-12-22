@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coupons — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <h1 class="section-title" style="margin-bottom:1.5rem;">Coupon Management</h1>
+      <form id="couponForm" style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:1.5rem;">
+        <input type="text" id="cCode" required placeholder="Code (e.g. SAVE10)" style="padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+        <select id="cType" style="padding:0.65rem;border:1px solid var(--border);border-radius:8px;">
+          <option value="percent">Percent (%)</option>
+          <option value="flat">Flat (₹)</option>
+        </select>
+        <input type="number" id="cValue" required placeholder="Value" min="1" style="padding:0.65rem;border:1px solid var(--border);border-radius:8px;width:120px;" />
+        <button type="submit" class="btn btn-primary">Create Coupon</button>
+      </form>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Action</th></tr></thead>
+          <tbody id="couponsBody"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script type="module">
+    import { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { collection, getDocs, addDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("coupons");
+    async function loadCoupons() {
+      const snap = await getDocs(collection(db, "coupons"));
+      document.getElementById("couponsBody").innerHTML = snap.docs
+        .map((d) => {
+          const c = d.data();
+          return `<tr><td><strong>${c.code}</strong></td><td>${c.type}</td><td>${c.value}</td><td><button onclick="window.delCoupon('${d.id}')" class="btn btn-outline" style="color:var(--danger);padding:0.25rem 0.6rem;">Delete</button></td></tr>`;
+        })
+        .join("");
+    }
+    window.delCoupon = async (id) => { await deleteDoc(doc(db, "coupons", id)); loadCoupons(); };
+    requireAdmin(() => {
+      loadCoupons();
+      document.getElementById("couponForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await addDoc(collection(db, "coupons"), {
+          code: document.getElementById("cCode").value.trim().toUpperCase(),
+          type: document.getElementById("cType").value,
+          value: Number(document.getElementById("cValue").value),
+          active: true
+        });
+        e.target.reset();
+        loadCoupons();
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

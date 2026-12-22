@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout — ElectroMart</title>
+  <link rel="stylesheet" href="css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/checkout.css?v=20261221-5" />
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main class="container checkout-page">
+    <div class="checkout-header-bar">
+      <h1 class="section-title" style="margin:0;">Checkout</h1>
+      <div class="checkout-secure-badge" style="background:#FEF3C7;border-color:#FCD34D;color:#92400E;">
+        DEMO / TEST MODE — No Real Money Charged
+      </div>
+    </div>
+
+    <div class="checkout-layout">
+      <div>
+        <!-- Step 1: Delivery Address -->
+        <div class="checkout-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem;">
+            <h2 style="margin:0;"><span class="step-badge">1</span> Delivery Address</h2>
+            <button type="button" id="toggleNewAddressBtn" class="btn btn-outline" style="padding:0.4rem 0.85rem;font-size:0.82rem;">+ Add New Address</button>
+          </div>
+          <div id="checkoutAddresses">Loading addresses...</div>
+
+          <form id="inlineAddressForm" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+            <div style="display:flex;flex-direction:column;gap:0.75rem;">
+              <div class="form-grid-2">
+                <input type="text" id="chkAddrName" required placeholder="Full Name" style="padding:0.62rem;border:1px solid var(--border);border-radius:8px;" />
+                <input type="tel" id="chkAddrMobile" required maxlength="10" placeholder="10-digit Mobile Number" style="padding:0.62rem;border:1px solid var(--border);border-radius:8px;" />
+              </div>
+              <input type="text" id="chkAddrStreet" required placeholder="House No, Street, Landmark, Area" style="padding:0.62rem;border:1px solid var(--border);border-radius:8px;" />
+              <div class="form-grid-2">
+                <input type="text" id="chkAddrCity" required placeholder="City" style="padding:0.62rem;border:1px solid var(--border);border-radius:8px;" />
+                <input type="text" id="chkAddrState" required placeholder="State" style="padding:0.62rem;border:1px solid var(--border);border-radius:8px;" />
+              </div>
+              <div class="form-grid-2">
+                <input type="text" id="chkAddrPincode" required maxlength="6" placeholder="6-digit PIN Code" style="padding:0.62rem;border:1px solid var(--border);border-radius:8px;" />
+                <button type="submit" id="saveInlineAddrBtn" class="btn btn-primary">Save &amp; Use Address</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Step 2: Payment Method -->
+        <div class="checkout-card">
+          <h2><span class="step-badge">2</span> Payment Method</h2>
+          <div class="payment-methods-grid">
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="RAZORPAY" checked />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Razorpay Online Payment</strong>
+                <span>All-in-one secure gateway</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="UPI" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>UPI</strong>
+                <span>Google Pay, PhonePe, Paytm, BHIM</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="QR" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>QR Code Payment</strong>
+                <span>Dynamic Razorpay UPI QR</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="CREDIT_CARD" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Credit Card</strong>
+                <span>Visa, Mastercard, RuPay, Amex</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="DEBIT_CARD" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="15" x2="10" y2="15"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Debit Card</strong>
+                <span>All major Indian banks</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="NETBANKING" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M2 18h20M12 2 2 7h20L12 2z"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Net Banking</strong>
+                <span>SBI, HDFC, ICICI, Axis &amp; more</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="WALLET" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 13h2"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Mobile Wallets</strong>
+                <span>PhonePe, Paytm, Amazon Pay, Freecharge</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="EMI" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>EMI / No-Cost EMI</strong>
+                <span>Easy monthly installments</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="COD" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Cash on Delivery (COD)</strong>
+                <span>Pay with cash when order arrives</span>
+              </span>
+            </label>
+          </div>
+
+          <!-- Dynamic Razorpay QR Payment Section -->
+          <div id="qrPaymentSection" class="qr-payment-panel" style="display:none;">
+            <h3>Scan &amp; Pay with UPI QR</h3>
+            <p style="font-size:0.86rem;color:var(--text-muted);margin:0;">
+              A dynamic single-use QR code is generated securely by Razorpay for the exact payable amount.
+            </p>
+            <div class="upi-app-chips">
+              <span class="upi-chip">Google Pay</span>
+              <span class="upi-chip">PhonePe</span>
+              <span class="upi-chip">Paytm</span>
+              <span class="upi-chip">BHIM UPI</span>
+            </div>
+            <div id="qrDynamicBody">
+              <p style="font-size:0.86rem;color:var(--text-muted);margin:0.75rem 0;">
+                Click <strong>Generate QR &amp; Pay</strong> to create your verified Razorpay QR code.
+              </p>
+            </div>
+          </div>
+
+          <div id="paymentErrorBox" class="qr-status-msg error" style="display:none;margin-top:1rem;"></div>
+        </div>
+      </div>
+
+      <!-- Right Column: Sticky Order Summary -->
+      <div class="checkout-card chk-summary-sticky">
+        <h2>Order Summary <span id="chkItemCount" style="margin-left:auto;font-size:0.82rem;font-weight:600;color:var(--text-muted);"></span></h2>
+        <div id="chkItemsList" style="border-bottom:1px solid var(--border);padding-bottom:0.5rem;margin-bottom:0.9rem;"></div>
+
+        <div style="display:flex;gap:0.5rem;margin-bottom:1rem;">
+          <input type="text" id="couponInput" placeholder="Enter coupon code" style="flex:1;padding:0.58rem 0.75rem;border:1px solid var(--border);border-radius:8px;background:#fff;" />
+          <button type="button" id="applyCouponBtn" class="btn btn-outline">Apply</button>
+        </div>
+
+        <div class="chk-summary-row"><span>Subtotal</span><span id="chkSubtotal">₹0</span></div>
+        <div class="chk-summary-row" style="color:var(--success);"><span>Discount</span><span id="chkDiscount">-₹0</span></div>
+        <div class="chk-summary-row"><span>Shipping</span><span id="chkShipping">₹0</span></div>
+        <div class="chk-summary-total">
+          <span>Payable</span><span id="chkTotal">₹0</span>
+        </div>
+
+        <button type="button" id="placeOrderBtn" class="btn btn-accent" style="width:100%;margin-top:1.15rem;padding:0.82rem 1rem;font-size:0.98rem;">
+          Pay &amp; Place Order
+        </button>
+        <p style="font-size:0.76rem;color:var(--text-muted);text-align:center;margin-top:0.65rem;">
+          DEMO / TEST MODE: No real money is deducted and card details are never stored.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script type="module" src="js/navbar.js?v=20261221-7"></script>
+  <script type="module" src="js/checkout.js?v=20261221-6"></script>
+  <script defer src="js/motion.js?v=20261221-1"></script>
+</body>
+</html>

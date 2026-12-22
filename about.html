@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About Us — ElectroMart</title>
+  <link rel="stylesheet" href="css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <style>
+    .about-card {
+      background: #fff;
+      padding: 2.25rem;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 1.5rem;
+    }
+    .about-lead {
+      color: var(--text-muted);
+      line-height: 1.75;
+      margin-bottom: 1rem;
+      font-size: 1rem;
+    }
+    .about-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .about-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .about-mini-card {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 1.25rem;
+    }
+    .about-mini-card h3 {
+      color: var(--primary);
+      font-size: 1rem;
+      margin-bottom: 0.45rem;
+    }
+    .about-mini-card p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      line-height: 1.6;
+      margin: 0;
+    }
+    .about-list {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin-top: 1rem;
+    }
+    .about-pill {
+      display: block;
+      padding: 0.75rem 1rem;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 0.92rem;
+      text-align: center;
+      text-decoration: none;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .about-pill:hover {
+      border-color: var(--secondary);
+      background: #EFF6FF;
+    }
+    .about-step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(120deg, #0F172A, #1D4ED8);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      margin-bottom: 0.65rem;
+    }
+    .about-cta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: linear-gradient(120deg, #0F172A, #1D4ED8);
+      color: #fff;
+      padding: 2rem 2.25rem;
+      border-radius: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .about-cta h2 {
+      margin-bottom: 0.35rem;
+      font-size: 1.35rem;
+    }
+    .about-cta p {
+      color: #CBD5E1;
+      margin: 0;
+      font-size: 0.95rem;
+    }
+    @media (max-width: 900px) {
+      .about-grid-4,
+      .about-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 640px) {
+      .about-card {
+        padding: 1.5rem;
+      }
+      .about-grid-2,
+      .about-grid-4,
+      .about-list {
+        grid-template-columns: 1fr;
+      }
+      .about-cta {
+        padding: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main class="container section">
+    <section class="about-card">
+      <h1 class="section-title" style="margin-bottom:1rem;">About ElectroMart</h1>
+      <p class="about-lead">
+        ElectroMart is a modern online electronics shopping platform built to deliver authentic gadgets, laptops, smartphones, audio gear, and smart home electronics at fair, competitive prices.
+      </p>
+      <p class="about-lead" style="margin-bottom:0;">
+        We partner directly with trusted and authorized distributors so every order comes with 100% genuine products, transparent pricing, real-time order tracking, fast doorstep delivery, and responsive customer support.
+      </p>
+    </section>
+
+    <section class="about-grid-2">
+      <div class="about-card" style="margin-bottom:0;">
+        <h2 style="font-size:1.2rem;color:var(--primary);margin-bottom:0.6rem;">Our Mission</h2>
+        <p class="about-lead" style="margin-bottom:0;">
+          To make quality technology easy to discover and affordable to own by combining a clean, reliable shopping experience with verified products, clear specifications, and dependable after-sales service.
+        </p>
+      </div>
+      <div class="about-card" style="margin-bottom:0;">
+        <h2 style="font-size:1.2rem;color:var(--primary);margin-bottom:0.6rem;">Our Vision</h2>
+        <p class="about-lead" style="margin-bottom:0;">
+          To become a trusted everyday destination for electronics enthusiasts, students, and professionals by continuously improving product quality, delivery speed, and customer satisfaction.
+        </p>
+      </div>
+    </section>
+
+    <section class="about-card">
+      <h2 style="font-size:1.25rem;color:var(--primary);margin-bottom:0.4rem;">What We Offer</h2>
+      <p style="color:var(--text-muted);font-size:0.95rem;margin-bottom:0;">
+        Explore a wide range of electronics categories designed for work, entertainment, fitness, and gaming:
+      </p>
+      <div class="about-list">
+        <a href="products.html?category=Smartphones" class="about-pill">Smartphones</a>
+        <a href="products.html?category=Laptops" class="about-pill">Laptops</a>
+        <a href="products.html?category=Smart%20Watches" class="about-pill">Smart Watches</a>
+        <a href="products.html?category=Headphones" class="about-pill">Headphones</a>
+        <a href="products.html?category=Televisions" class="about-pill">Televisions</a>
+        <a href="products.html?category=Cameras" class="about-pill">Cameras</a>
+        <a href="products.html?category=Gaming%20Accessories" class="about-pill">Gaming Accessories</a>
+        <a href="products.html?category=Speakers" class="about-pill">Speakers</a>
+      </div>
+    </section>
+
+    <section class="about-card">
+      <h2 style="font-size:1.25rem;color:var(--primary);margin-bottom:1rem;">Why Choose ElectroMart</h2>
+      <div class="about-grid-4">
+        <div class="about-mini-card">
+          <h3>100% Genuine Products</h3>
+          <p>Sourced through authorized channels with original manufacturer warranty and quality checks.</p>
+        </div>
+        <div class="about-mini-card">
+          <h3>Transparent Pricing</h3>
+          <p>Clear product pricing with no hidden charges and straightforward checkout totals.</p>
+        </div>
+        <div class="about-mini-card">
+          <h3>Fast &amp; Safe Delivery</h3>
+          <p>Protective packaging, dedicated delivery partners, and live order status updates.</p>
+        </div>
+        <div class="about-mini-card">
+          <h3>Responsive Support</h3>
+          <p>Friendly assistance for orders, account questions, product details, and tracking.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="about-card">
+      <h2 style="font-size:1.25rem;color:var(--primary);margin-bottom:1rem;">How ElectroMart Works</h2>
+      <div class="about-grid-4">
+        <div class="about-mini-card">
+          <span class="about-step-num">1</span>
+          <h3>Browse &amp; Compare</h3>
+          <p>Search by category, brand, or keyword and review specifications before you buy.</p>
+        </div>
+        <div class="about-mini-card">
+          <span class="about-step-num">2</span>
+          <h3>Add to Cart</h3>
+          <p>Save your selected items to your cart and manage quantities anytime from your account.</p>
+        </div>
+        <div class="about-mini-card">
+          <span class="about-step-num">3</span>
+          <h3>Place Your Order</h3>
+          <p>Enter your delivery address and complete checkout with instant order confirmation.</p>
+        </div>
+        <div class="about-mini-card">
+          <span class="about-step-num">4</span>
+          <h3>Track &amp; Receive</h3>
+          <p>Follow real-time order notifications and track your shipment directly from your dashboard.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="about-cta">
+      <div>
+        <h2>Have a question or need help?</h2>
+        <p>Our team is happy to help with product inquiries, orders, or delivery support.</p>
+      </div>
+      <a href="contact.html" class="btn btn-accent">Contact Us</a>
+    </section>
+  </main>
+
+  <footer id="siteFooter"></footer>
+  <script type="module" src="js/navbar.js?v=20261221-7"></script>
+  <script defer src="js/motion.js?v=20261221-1"></script>
+</body>
+</html>

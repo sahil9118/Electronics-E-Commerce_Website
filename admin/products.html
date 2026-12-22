@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manage Products — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+          <h1 class="section-title">Products</h1>
+          <span id="prodCountLabel" style="font-size:0.84rem;color:var(--text-muted);">Syncing with Firestore...</span>
+        </div>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+          <input type="text" id="prodSearchInput" placeholder="Search name, brand, category..." style="padding:0.55rem 0.85rem;border:1px solid var(--border);border-radius:6px;background:#fff;" />
+          <a href="add-product.html" class="btn btn-primary">+ Add Product</a>
+        </div>
+      </div>
+
+      <div id="prodToast" style="display:none;margin-bottom:1rem;padding:0.75rem 1rem;border-radius:6px;background:#F0FDF4;color:#16A34A;border:1px solid #BBF7D0;font-weight:600;"></div>
+
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminProductsBody">
+            <tr><td colspan="6">Loading products...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { ensureProductsSeeded } from "../js/admin/product-sync.js";
+    import {
+      collection,
+      onSnapshot,
+      doc,
+      deleteDoc,
+      updateDoc
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("products");
+    let allProducts = [];
+
+    function toast(msg) {
+      const el = document.getElementById("prodToast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => (el.style.display = "none"), 3500);
+    }
+
+    const FALLBACK_IMG =
+      "data:image/svg+xml;charset=UTF-8," +
+      encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><rect width="48" height="48" rx="6" fill="#F1F5F9"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#94A3B8" font-family="Arial" font-size="10">No Img</text></svg>`
+      );
+
+    function renderProducts() {
+      const q = document.getElementById("prodSearchInput").value.trim().toLowerCase();
+      const filtered = q
+        ? allProducts.filter(
+            (p) =>
+              (p.name || "").toLowerCase().includes(q) ||
+              (p.brand || "").toLowerCase().includes(q) ||
+              (p.category || "").toLowerCase().includes(q)
+          )
+        : allProducts;
+
+      document.getElementById("prodCountLabel").textContent = `${allProducts.length} products synced with Firestore`;
+
+      const tbody = document.getElementById("adminProductsBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">No matching products found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((p) => {
+          const active = p.active !== false;
+          const img = (Array.isArray(p.images) && p.images[0]) || p.image || FALLBACK_IMG;
+          return `
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:0.75rem;min-width:220px;">
+                <img src="${img}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${p.name}" loading="lazy" style="width:48px;height:48px;min-width:48px;flex-shrink:0;object-fit:contain;border:1px solid var(--border);border-radius:6px;background:#fff;padding:2px;" />
+                <div>
+                  <strong>${p.name}</strong>
+                  <div style="font-size:0.78rem;color:var(--text-muted);">${p.brand || ""}</div>
+                </div>
+              </div>
+            </td>
+            <td>${p.category || "-"}</td>
+            <td>
+              <strong>₹${Number(p.discountPrice || p.price || 0).toLocaleString("en-IN")}</strong>
+              ${p.discountPrice && p.discountPrice < p.price ? `<div style="font-size:0.76rem;color:var(--text-muted);text-decoration:line-through;">₹${Number(p.price).toLocaleString("en-IN")}</div>` : ""}
+            </td>
+            <td><span class="badge-pill ${Number(p.stock ?? 0) === 0 ? "badge-red" : Number(p.stock ?? 0) <= 5 ? "badge-amber" : "badge-green"}">${p.stock ?? 0}</span></td>
+            <td>
+              <button type="button" class="badge-pill ${active ? "badge-green" : "badge-red"}" style="border:none;cursor:pointer;" onclick="window.toggleActive('${p.id}', ${!active})">
+                ${active ? "Active" : "Inactive"}
+              </button>
+            </td>
+            <td style="display:flex;gap:0.45rem;align-items:center;">
+              <a href="edit-product.html?id=${p.id}" class="btn btn-outline" style="padding:0.3rem 0.65rem;font-size:0.8rem;">Edit</a>
+              <button type="button" class="btn btn-outline" style="padding:0.3rem 0.65rem;font-size:0.8rem;color:var(--danger);border-color:var(--danger);" onclick="window.deleteProduct('${p.id}')">Delete</button>
+            </td>
+          </tr>`;
+        })
+        .join("");
+    }
+
+    window.toggleActive = async (id, nextState) => {
+      await updateDoc(doc(db, "products", id), { active: nextState });
+      toast(`Product marked ${nextState ? "Active" : "Inactive"}.`);
+    };
+
+    window.deleteProduct = async (id) => {
+      if (!confirm("Delete this product permanently?")) return;
+      await deleteDoc(doc(db, "products", id));
+      toast("Product deleted.");
+    };
+
+    document.getElementById("prodSearchInput").addEventListener("input", renderProducts);
+
+    requireAdmin(async () => {
+      await ensureProductsSeeded();
+      onSnapshot(collection(db, "products"), (snap) => {
+        allProducts = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (a.category || "").localeCompare(b.category || "") || (a.name || "").localeCompare(b.name || ""));
+        renderProducts();
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

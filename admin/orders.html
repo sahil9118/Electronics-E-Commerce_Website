@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orders — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+        <h1 class="section-title">Order Fulfillment &amp; Management</h1>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+          <input type="text" id="adminOrderSearch" placeholder="Search Order ID or Customer..." style="padding:0.55rem 0.85rem;border:1px solid var(--border);border-radius:6px;background:#fff;" />
+          <select id="adminOrderStatusFilter" style="padding:0.55rem 0.85rem;border:1px solid var(--border);border-radius:6px;background:#fff;">
+            <option value="">All Statuses</option>
+            <option value="Order Placed">Order Placed</option>
+            <option value="Order Confirmed">Order Confirmed</option>
+            <option value="Processing">Processing</option>
+            <option value="Shipped">Shipped</option>
+            <option value="Out for Delivery">Out for Delivery</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Cancelled">Cancelled</option>
+            <option value="Return Requested">Return Requested</option>
+            <option value="Refund Initiated">Refund Initiated</option>
+            <option value="Refunded">Refunded</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="adminOrdersToast" style="display:none;margin-bottom:1rem;padding:0.75rem 1rem;border-radius:6px;background:#F0FDF4;color:#16A34A;border:1px solid #BBF7D0;font-weight:600;"></div>
+
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Total</th>
+              <th>Payment</th>
+              <th>Status</th>
+              <th>Quick Update</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="adminOrdersBody"><tr><td colspan="7">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import { db, functions } from "../js/firebase-config.js";
+    import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+    import { escapeHtml } from "../js/escape.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import {
+      collection,
+      onSnapshot,
+      doc,
+      updateDoc,
+      addDoc,
+      arrayUnion,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("orders");
+    const STATUSES = [
+      "Order Placed",
+      "Order Confirmed",
+      "Processing",
+      "Shipped",
+      "Out for Delivery",
+      "Delivered",
+      "Cancelled",
+      "Return Requested",
+      "Returned",
+      "Refund Initiated",
+      "Refunded"
+    ];
+
+    let allOrders = [];
+
+    function showAdminToast(msg) {
+      const el = document.getElementById("adminOrdersToast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => (el.style.display = "none"), 3500);
+    }
+
+    function renderTable() {
+      const q = document.getElementById("adminOrderSearch").value.trim().toLowerCase();
+      const statusFilter = document.getElementById("adminOrderStatusFilter").value;
+      const tbody = document.getElementById("adminOrdersBody");
+
+      let filtered = [...allOrders];
+      if (statusFilter) filtered = filtered.filter((o) => o.status === statusFilter);
+      if (q) {
+        filtered = filtered.filter(
+          (o) =>
+            (o.orderId || "").toLowerCase().includes(q) ||
+            (o.customerName || "").toLowerCase().includes(q) ||
+            (o.customerEmail || "").toLowerCase().includes(q)
+        );
+      }
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:var(--text-muted);">No matching orders found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((o) => {
+          const opts = STATUSES.map((s) => `<option value="${s}" ${o.status === s ? "selected" : ""}>${s}</option>`).join("");
+          return `
+          <tr>
+            <td><strong>${escapeHtml(o.orderId)}</strong><div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(o.trackingNumber)}</div></td>
+            <td>${escapeHtml(o.customerName || "-")}<div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(o.customerEmail)}</div></td>
+            <td>₹${Number(o.totalAmount || 0).toLocaleString("en-IN")}</td>
+            <td>${escapeHtml((o.paymentMethod || "-").replace(/\s*\(DEMO\)$/i, ""))}<div style="font-size:0.78rem;color:${o.paymentStatus === "Paid" ? "var(--success)" : "#B45309"};font-weight:600;">${escapeHtml(o.paymentStatus || "Pending")}</div></td>
+            <td><strong>${escapeHtml(o.status)}</strong></td>
+            <td>
+              <select data-order-id="${escapeHtml(o.id)}" style="padding:0.4rem;border:1px solid var(--border);border-radius:6px;">
+                ${opts}
+              </select>
+            </td>
+            <td>
+              <a href="order-details.html?id=${encodeURIComponent(o.id)}" class="btn btn-primary" style="padding:0.35rem 0.7rem;font-size:0.8rem;">Manage / Ship</a>
+            </td>
+          </tr>`;
+        })
+        .join("");
+    }
+
+    window.updateOrderStatus = async (orderId, newStatus) => {
+      const order = allOrders.find((o) => o.id === orderId);
+      if (newStatus === "Cancelled") {
+        await httpsCallable(functions, "cancelOrder")({ orderId, reason: "Cancelled by Admin" });
+        showAdminToast(`Order ${orderId} cancelled and stock restored.`);
+        return;
+      }
+      if (newStatus === "Delivered") {
+        window.location.href = `order-details.html?id=${encodeURIComponent(orderId)}`;
+        return;
+      }
+      const updates = {
+        status: newStatus,
+        statusHistory: arrayUnion({
+          status: newStatus,
+          timestamp: new Date().toISOString(),
+          location: order?.currentLocation || "Fulfillment Center",
+          note: `Status updated to ${newStatus} by Admin.`
+        }),
+        updatedAt: serverTimestamp()
+      };
+      await updateDoc(doc(db, "orders", orderId), updates);
+
+      if (order?.userId) {
+        await addDoc(collection(db, "notifications"), {
+          userId: order.userId,
+          orderId: order.orderId,
+          title: `Order ${newStatus}`,
+          message: `Your order ${order.orderId} is now "${newStatus}".`,
+          read: false,
+          createdAt: serverTimestamp()
+        }).catch(() => {});
+      }
+
+      showAdminToast(`Order ${orderId} updated to ${newStatus}.`);
+    };
+
+    document.getElementById("adminOrdersBody").addEventListener("change", (event) => {
+      if (event.target.matches("select[data-order-id]")) {
+        window.updateOrderStatus(event.target.dataset.orderId, event.target.value);
+      }
+    });
+
+    document.getElementById("adminOrderSearch").addEventListener("input", renderTable);
+    document.getElementById("adminOrderStatusFilter").addEventListener("change", renderTable);
+
+    requireAdmin(() => {
+      onSnapshot(collection(db, "orders"), (snap) => {
+        allOrders = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        renderTable();
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

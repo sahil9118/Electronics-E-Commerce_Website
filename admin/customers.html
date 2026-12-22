@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customers — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+        <h1 class="section-title">Customers</h1>
+        <input type="text" id="custSearch" placeholder="Search name or email..." style="padding:0.55rem 0.85rem;border:1px solid var(--border);border-radius:6px;background:#fff;max-width:280px;width:100%;" />
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Orders</th><th>Total Spent</th></tr></thead>
+          <tbody id="customersBody"><tr><td colspan="5">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script type="module">
+    import { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("customers");
+    let customers = [];
+    let ordersByUser = {};
+
+    function render() {
+      const q = document.getElementById("custSearch").value.trim().toLowerCase();
+      const list = q
+        ? customers.filter((u) => (u.fullName || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q))
+        : customers;
+
+      document.getElementById("customersBody").innerHTML = list.length
+        ? list
+            .map((u) => {
+              const userOrders = ordersByUser[u.uid] || [];
+              const spent = userOrders
+                .filter((o) => o.status !== "Cancelled")
+                .reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+              return `<tr><td><strong>${u.fullName || "-"}</strong></td><td>${u.email || "-"}</td><td>${u.mobile || "-"}</td><td><span class="badge-pill badge-blue">${userOrders.length}</span></td><td><strong>₹${spent.toLocaleString("en-IN")}</strong></td></tr>`;
+            })
+            .join("")
+        : `<tr><td colspan="5" style="color:var(--text-muted);">No matching customers.</td></tr>`;
+    }
+
+    document.getElementById("custSearch").addEventListener("input", render);
+
+    requireAdmin(async () => {
+      const [uSnap, oSnap] = await Promise.all([
+        getDocs(collection(db, "users")),
+        getDocs(collection(db, "orders"))
+      ]);
+      customers = uSnap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+      ordersByUser = {};
+      oSnap.docs.forEach((d) => {
+        const o = d.data();
+        if (!o.userId) return;
+        if (!ordersByUser[o.userId]) ordersByUser[o.userId] = [];
+        ordersByUser[o.userId].push(o);
+      });
+      render();
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

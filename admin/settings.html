@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <h1 class="section-title" style="margin-bottom:1.5rem;">Website Settings</h1>
+      <form id="settingsForm" style="background:#fff;padding:2rem;border-radius:12px;border:1px solid var(--border);max-width:560px;display:flex;flex-direction:column;gap:1rem;">
+        <input type="text" id="storeName" placeholder="Store Name (e.g. ElectroMart)" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        <input type="email" id="supportEmail" placeholder="Support Email" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        <input type="number" id="freeShippingMin" placeholder="Free Shipping Minimum (₹)" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        <button type="submit" class="btn btn-primary" style="width:fit-content;">Save Settings</button>
+      </form>
+    </main>
+  </div>
+  <script type="module">
+    import { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("settings");
+    requireAdmin(async () => {
+      const snap = await getDoc(doc(db, "settings", "general"));
+      if (snap.exists()) {
+        const s = snap.data();
+        document.getElementById("storeName").value = s.storeName || "";
+        document.getElementById("supportEmail").value = s.supportEmail || "";
+        document.getElementById("freeShippingMin").value = s.freeShippingMin ?? 999;
+      }
+      document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await setDoc(doc(db, "settings", "general"), {
+          storeName: document.getElementById("storeName").value.trim(),
+          supportEmail: document.getElementById("supportEmail").value.trim(),
+          freeShippingMin: Number(document.getElementById("freeShippingMin").value || 999)
+        });
+        alert("Settings saved!");
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

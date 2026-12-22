@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manage Order — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+        <div>
+          <a href="orders.html" style="font-size:0.86rem;color:var(--primary);font-weight:600;">&larr; Back to Orders</a>
+          <h1 class="section-title" id="orderTitle" style="margin-top:0.25rem;">Manage Order</h1>
+        </div>
+        <button type="button" id="quickAdvanceBtn" class="btn btn-accent" style="display:none;"></button>
+      </div>
+
+      <div id="statusToast" style="display:none;margin-bottom:1rem;padding:0.75rem 1rem;border-radius:6px;background:#F0FDF4;color:#16A34A;border:1px solid #BBF7D0;font-weight:600;"></div>
+
+      <div class="admin-order-layout" style="display:grid;grid-template-columns:1.35fr 1fr;gap:1.25rem;align-items:start;">
+        <div>
+          <!-- Shipment & Tracking Form -->
+          <form id="shipmentForm" style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:1.5rem;margin-bottom:1.25rem;display:flex;flex-direction:column;gap:0.9rem;">
+            <h2 style="font-size:1.1rem;color:var(--primary);">Shipment &amp; Fulfillment Update</h2>
+
+            <div class="admin-order-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
+              <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Order Status</label>
+                <select id="fStatus" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;">
+                  <option value="Order Placed">Order Placed</option>
+                  <option value="Order Confirmed">Order Confirmed</option>
+                  <option value="Processing">Processing</option>
+                  <option value="Shipped">Shipped</option>
+                  <option value="Out for Delivery">Out for Delivery</option>
+                  <option value="Delivered">Delivered</option>
+                  <option value="Cancelled">Cancelled</option>
+                  <option value="Return Requested">Return Requested</option>
+                  <option value="Returned">Returned</option>
+                  <option value="Refund Initiated">Refund Initiated</option>
+                  <option value="Refunded">Refunded</option>
+                </select>
+              </div>
+              <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Payment Status</label>
+                <select id="fPaymentStatus" disabled title="Payment status is verified by the payment or delivery service" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;">
+                  <option value="Pending">Pending</option>
+                  <option value="Paid">Paid</option>
+                  <option value="Refunded">Refunded</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="admin-order-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
+              <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Courier Partner</label>
+                <input type="text" id="fCourier" placeholder="e.g. BlueDart, Delhivery" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;" />
+              </div>
+              <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Tracking / AWB Number</label>
+                <input type="text" id="fTracking" placeholder="ELM..." style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;" />
+              </div>
+            </div>
+
+            <div class="admin-order-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
+              <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Current Hub / Location</label>
+                <input type="text" id="fLocation" placeholder="e.g. Mumbai Sorting Hub" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;" />
+              </div>
+              <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Estimated Delivery Date</label>
+                <input type="date" id="fEta" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;" />
+              </div>
+            </div>
+
+            <div>
+              <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Assign Delivery Partner / Rider</label>
+              <select id="fRiderSelect" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;background:#fff;">
+                <option value="">-- Select Rider (or enter manually below) --</option>
+              </select>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
+              <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Delivery Agent Name</label>
+                <input type="text" id="fAgentName" placeholder="e.g. Rahul Sharma" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;" />
+              </div>
+              <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Delivery Agent Phone</label>
+                <input type="text" id="fAgentPhone" placeholder="10-digit phone" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;" />
+              </div>
+            </div>
+
+            <div>
+              <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.3rem;">Update Note (shown in customer timeline)</label>
+              <input type="text" id="fNote" placeholder="e.g. Package departed sorting hub" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:6px;" />
+            </div>
+
+            <button type="submit" id="saveUpdateBtn" class="btn btn-primary" style="width:fit-content;">Save &amp; Notify Customer</button>
+          </form>
+
+          <!-- Ordered Items -->
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:1.5rem;">
+            <h2 style="font-size:1.1rem;color:var(--primary);margin-bottom:0.75rem;">Ordered Items</h2>
+            <div id="orderItemsBox"></div>
+          </div>
+        </div>
+
+        <div>
+          <!-- Customer & Address Card -->
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:1.5rem;margin-bottom:1.25rem;">
+            <h2 style="font-size:1.05rem;color:var(--primary);margin-bottom:0.65rem;">Customer &amp; Delivery Info</h2>
+            <div id="customerBox" style="font-size:0.9rem;line-height:1.7;">Loading...</div>
+          </div>
+
+          <!-- Status History Card -->
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:1.5rem;">
+            <h2 style="font-size:1.05rem;color:var(--primary);margin-bottom:0.65rem;">Status History</h2>
+            <ul id="historyBox" style="font-size:0.86rem;color:var(--text-muted);padding-left:1.1rem;list-style:disc;line-height:1.7;"></ul>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import { db, functions } from "../js/firebase-config.js";
+    import { escapeHtml } from "../js/escape.js";
+    import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import {
+      doc,
+      onSnapshot,
+      getDocs,
+      updateDoc,
+      addDoc,
+      collection,
+      arrayUnion,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("orders");
+    const orderId = new URLSearchParams(window.location.search).get("id");
+    const FLOW = ["Order Placed", "Order Confirmed", "Processing", "Shipped", "Out for Delivery", "Delivered"];
+    let currentOrder = null;
+    let ridersList = [];
+
+    function notify(msg) {
+      const el = document.getElementById("statusToast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => (el.style.display = "none"), 3500);
+    }
+
+    function populateUI(o) {
+      currentOrder = o;
+      document.getElementById("orderTitle").textContent = `Order #${o.orderId}`;
+      document.getElementById("fStatus").value = o.status || "Order Placed";
+      document.getElementById("fPaymentStatus").value = o.paymentStatus || "Pending";
+      document.getElementById("fCourier").value = o.courierName || "ElectroMart Express";
+      document.getElementById("fTracking").value = o.trackingNumber || "";
+      document.getElementById("fLocation").value = o.currentLocation || "";
+      document.getElementById("fAgentName").value = o.deliveryAgentName || "";
+      document.getElementById("fAgentPhone").value = o.deliveryAgentPhone || "";
+      if (o.estimatedDelivery) {
+        document.getElementById("fEta").value = o.estimatedDelivery.slice(0, 10);
+      }
+
+      const idx = FLOW.indexOf(o.status);
+      const advBtn = document.getElementById("quickAdvanceBtn");
+      if (idx >= 0 && idx < FLOW.length - 1) {
+        const nextStage = FLOW[idx + 1];
+        advBtn.style.display = "inline-flex";
+        advBtn.textContent = `Move to: ${nextStage} →`;
+        advBtn.onclick = () => advanceStage(nextStage);
+      } else {
+        advBtn.style.display = "none";
+      }
+
+      document.getElementById("customerBox").innerHTML = `
+        <strong>${escapeHtml(o.customerName || "-")}</strong><br />
+        Email: ${escapeHtml(o.customerEmail || "-")}<br />
+        Phone: ${escapeHtml(o.customerMobile || "-")}<br />
+        <hr style="margin:0.7rem 0;border:none;border-top:1px solid var(--border);" />
+        ${escapeHtml(o.address?.street)}<br />
+        ${escapeHtml(o.address?.city)}, ${escapeHtml(o.address?.state)} - ${escapeHtml(o.address?.pincode)}<br />
+        <hr style="margin:0.7rem 0;border:none;border-top:1px solid var(--border);" />
+        Payment: <strong>${escapeHtml((o.paymentMethod || "-").replace(/\s*\(DEMO\)$/i, ""))}</strong> (${escapeHtml(o.paymentStatus || "Pending")})<br />
+        Total: <strong>₹${Number(o.totalAmount || 0).toLocaleString("en-IN")}</strong><br />
+        Delivery code is shown to the customer in order tracking.
+      `;
+
+      document.getElementById("orderItemsBox").innerHTML = (o.items || [])
+        .map(
+          (i) => `
+          <div style="display:flex;align-items:center;gap:0.75rem;padding:0.65rem 0;border-bottom:1px solid #F1F5F9;">
+            <img src="${escapeHtml(i.image || "")}" style="width:52px;height:52px;object-fit:contain;border:1px solid var(--border);border-radius:4px;" />
+            <div style="flex:1;"><strong>${escapeHtml(i.name)}</strong><div style="font-size:0.82rem;color:var(--text-muted);">Qty: ${Number(i.quantity)} &times; ₹${Number(i.price).toLocaleString("en-IN")}</div></div>
+            <strong>₹${(Number(i.price) * Number(i.quantity)).toLocaleString("en-IN")}</strong>
+          </div>`
+        )
+        .join("");
+
+      document.getElementById("historyBox").innerHTML = [...(o.statusHistory || [])]
+        .reverse()
+        .map(
+          (h) => `<li><strong>${escapeHtml(h.status)}</strong> — ${new Date(h.timestamp).toLocaleString("en-IN")}${h.location ? ` (${escapeHtml(h.location)})` : ""}${h.note ? `<br/><span>${escapeHtml(h.note)}</span>` : ""}</li>`
+        )
+        .join("");
+    }
+
+    async function saveOrderChanges(payload, noteText) {
+      if (payload.status === "Cancelled") {
+        await httpsCallable(functions, "cancelOrder")({ orderId, reason: noteText || "Cancelled by Admin" });
+        notify("Order cancelled and stock restored.");
+        return;
+      }
+      await updateDoc(doc(db, "orders", orderId), {
+        ...payload,
+        statusHistory: arrayUnion({
+          status: payload.status,
+          timestamp: new Date().toISOString(),
+          location: payload.currentLocation || "Fulfillment Center",
+          note: noteText
+        }),
+        updatedAt: serverTimestamp()
+      });
+
+      if (currentOrder?.userId) {
+        await addDoc(collection(db, "notifications"), {
+          userId: currentOrder.userId,
+          orderId: currentOrder.orderId,
+          title: `Order ${payload.status}`,
+          message: noteText || `Order ${currentOrder.orderId} is now "${payload.status}".`,
+          read: false,
+          createdAt: serverTimestamp()
+        }).catch(() => {});
+      }
+      notify(`Order updated to ${payload.status}.`);
+    }
+
+    async function advanceStage(nextStage) {
+      if (nextStage === "Delivered") {
+        const entered = prompt("Enter the customer's 4-digit delivery code:");
+        if (entered === null) return;
+        try {
+          await httpsCallable(functions, "completeDelivery")({ orderId, otp: entered.trim() });
+          notify("Delivery verified and completed.");
+        } catch (error) {
+          alert(error?.message || "Delivery could not be verified.");
+        }
+        return;
+      }
+
+      const defaultLocations = {
+        "Order Confirmed": "Warehouse Verified",
+        "Processing": "Packing Station",
+        "Shipped": "Regional Sorting Hub",
+        "Out for Delivery": "Local Delivery Station",
+        "Delivered": `${currentOrder?.address?.city || "Customer"} — Handed to recipient`
+      };
+
+      const updates = {
+        status: nextStage,
+        currentLocation: defaultLocations[nextStage] || currentOrder?.currentLocation || "Hub"
+      };
+      await saveOrderChanges(updates, `Order moved to ${nextStage}.`);
+    }
+
+    document.getElementById("shipmentForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("fStatus").value;
+      if (status === "Delivered") {
+        await advanceStage("Delivered");
+        return;
+      }
+      const courierName = document.getElementById("fCourier").value.trim();
+      const trackingNumber = document.getElementById("fTracking").value.trim();
+      const currentLocation = document.getElementById("fLocation").value.trim();
+      const etaVal = document.getElementById("fEta").value;
+      const deliveryAgentName = document.getElementById("fAgentName").value.trim();
+      const deliveryAgentPhone = document.getElementById("fAgentPhone").value.trim();
+      const note = document.getElementById("fNote").value.trim() || `Order updated to ${status}.`;
+
+      const selectedRiderUid = document.getElementById("fRiderSelect").value;
+      const chosenRider = ridersList.find((r) => r.uid === selectedRiderUid);
+
+      const payload = {
+        status,
+        courierName,
+        trackingNumber,
+        currentLocation,
+        deliveryAgentName,
+        deliveryAgentPhone,
+        assignedRiderUid: chosenRider ? chosenRider.uid : currentOrder?.assignedRiderUid || "",
+        assignedRiderEmail: chosenRider ? chosenRider.email : currentOrder?.assignedRiderEmail || ""
+      };
+      if (etaVal) payload.estimatedDelivery = new Date(etaVal).toISOString();
+
+      await saveOrderChanges(payload, note);
+      document.getElementById("fNote").value = "";
+    });
+
+    document.getElementById("fRiderSelect").addEventListener("change", (e) => {
+      const rider = ridersList.find((r) => r.uid === e.target.value);
+      if (rider) {
+        document.getElementById("fAgentName").value = rider.name || "";
+        document.getElementById("fAgentPhone").value = rider.phone || "";
+      }
+    });
+
+    requireAdmin(async () => {
+      if (!orderId) return (window.location.href = "orders.html");
+      try {
+        const rSnap = await getDocs(collection(db, "deliveryPartners"));
+        ridersList = rSnap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((r) => r.active !== false);
+        const sel = document.getElementById("fRiderSelect");
+        sel.innerHTML =
+          `<option value="">-- Select Rider (or enter manually below) --</option>` +
+          ridersList.map((r) => `<option value="${escapeHtml(r.uid)}">${escapeHtml(r.name)} (${escapeHtml(r.vehicle)} - ${escapeHtml(r.zone)})</option>`).join("");
+      } catch {
+        // Ignore if empty
+      }
+
+      onSnapshot(doc(db, "orders", orderId), (snap) => {
+        if (!snap.exists()) return (window.location.href = "orders.html");
+        const data = { id: snap.id, ...snap.data() };
+        populateUI(data);
+        if (data.assignedRiderUid) {
+          document.getElementById("fRiderSelect").value = data.assignedRiderUid;
+        }
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delivery Partners — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+        <div>
+          <h1 class="section-title">Delivery Partners &amp; Riders</h1>
+          <p style="font-size:0.86rem;color:var(--text-muted);">Add riders directly from here — they can immediately sign in at <a href="../delivery/login.html" style="color:var(--primary);font-weight:600;">/delivery/login.html</a>.</p>
+        </div>
+      </div>
+
+      <div id="dpToast" style="display:none;margin-bottom:1rem;padding:0.75rem 1rem;border-radius:6px;font-weight:600;"></div>
+
+      <!-- Add New Rider Form -->
+      <div class="admin-card">
+        <h2 style="font-size:1.1rem;margin-bottom:1rem;color:#0F172A;">+ Add New Delivery Partner / Rider</h2>
+        <form id="addRiderForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.85rem;align-items:end;">
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:0.3rem;">Full Name *</label>
+            <input type="text" id="rName" required placeholder="e.g. Rahul Sharma" style="width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:6px;" />
+          </div>
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:0.3rem;">Email Address *</label>
+            <input type="email" id="rEmail" required placeholder="rider@gmail.com" style="width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:6px;" />
+          </div>
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:0.3rem;">Login Password *</label>
+            <input type="password" id="rPassword" required minlength="6" placeholder="Min 6 characters" style="width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:6px;" />
+          </div>
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:0.3rem;">Mobile Number *</label>
+            <input type="tel" id="rPhone" required maxlength="10" placeholder="10-digit number" style="width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:6px;" />
+          </div>
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:0.3rem;">Vehicle Type</label>
+            <select id="rVehicle" style="width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:6px;background:#fff;">
+              <option value="Bike">Bike</option>
+              <option value="Scooter">Scooter</option>
+              <option value="Van">Van</option>
+              <option value="Cycle">Cycle</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:0.3rem;">City / Delivery Zone</label>
+            <input type="text" id="rZone" placeholder="e.g. Pune Central" style="width:100%;padding:0.6rem;border:1px solid var(--border);border-radius:6px;" />
+          </div>
+          <div>
+            <button type="submit" id="addRiderBtn" class="btn btn-primary" style="width:100%;">Create Rider Account</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Riders Table -->
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Rider</th>
+              <th>Contact</th>
+              <th>Vehicle</th>
+              <th>Zone</th>
+              <th>Orders Assigned</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ridersBody">
+            <tr><td colspan="7">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import app, { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      updateProfile,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      collection,
+      onSnapshot,
+      getDocs,
+      doc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("delivery-partners");
+
+    // Secondary Firebase App so creating a rider never logs out the Admin!
+    const secondaryApp = initializeApp(app.options, "RiderCreator");
+    const secondaryAuth = getAuth(secondaryApp);
+
+    let allOrders = [];
+
+    function toast(msg, isError = false) {
+      const el = document.getElementById("dpToast");
+      el.textContent = msg;
+      el.style.display = "block";
+      el.style.background = isError ? "#FEF2F2" : "#F0FDF4";
+      el.style.color = isError ? "#DC2626" : "#16A34A";
+      el.style.border = `1px solid ${isError ? "#FECACA" : "#BBF7D0"}`;
+      setTimeout(() => (el.style.display = "none"), 4500);
+    }
+
+    function renderRiders(docs) {
+      const tbody = document.getElementById("ridersBody");
+      if (docs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:var(--text-muted);">No delivery partners added yet. Use the form above to add your first rider.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = docs
+        .map((d) => {
+          const r = d.data();
+          const active = r.active !== false;
+          const assignedCount = allOrders.filter((o) => o.assignedRiderUid === d.id || o.deliveryAgentPhone === r.phone).length;
+          return `
+          <tr>
+            <td><strong>${r.name || "-"}</strong></td>
+            <td>${r.email || "-"}<div style="font-size:0.8rem;color:var(--text-muted);">${r.phone || "-"}</div></td>
+            <td>${r.vehicle || "Bike"}</td>
+            <td>${r.zone || "-"}</td>
+            <td><span class="badge-pill badge-blue">${assignedCount}</span></td>
+            <td><span class="badge-pill ${active ? "badge-green" : "badge-red"}">${active ? "Active" : "Inactive"}</span></td>
+            <td style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.78rem;" onclick="window.toggleRider('${d.id}', ${!active})">${active ? "Deactivate" : "Activate"}</button>
+              <button type="button" class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.78rem;color:var(--danger);border-color:var(--danger);" onclick="window.deleteRider('${d.id}')">Remove</button>
+            </td>
+          </tr>`;
+        })
+        .join("");
+    }
+
+    window.toggleRider = async (uid, nextState) => {
+      await updateDoc(doc(db, "deliveryPartners", uid), { active: nextState });
+      toast(`Rider marked as ${nextState ? "Active" : "Inactive"}.`);
+    };
+
+    window.deleteRider = async (uid) => {
+      if (!confirm("Remove this delivery partner from the roster? They will no longer be able to access the Delivery Portal.")) return;
+      await deleteDoc(doc(db, "deliveryPartners", uid));
+      toast("Delivery partner removed.");
+    };
+
+    document.getElementById("addRiderForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("rName").value.trim();
+      const email = document.getElementById("rEmail").value.trim().toLowerCase();
+      const password = document.getElementById("rPassword").value;
+      const phone = document.getElementById("rPhone").value.trim();
+      const vehicle = document.getElementById("rVehicle").value;
+      const zone = document.getElementById("rZone").value.trim();
+      const btn = document.getElementById("addRiderBtn");
+
+      if (!/^\d{10}$/.test(phone)) {
+        return toast("Please enter a valid 10-digit mobile number.", true);
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Creating...";
+
+      try {
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+        await updateProfile(cred.user, { displayName: name });
+        const riderUid = cred.user.uid;
+        await signOut(secondaryAuth);
+
+        await setDoc(doc(db, "deliveryPartners", riderUid), {
+          uid: riderUid,
+          name,
+          email,
+          phone,
+          vehicle,
+          zone: zone || "General",
+          role: "delivery",
+          active: true,
+          createdAt: serverTimestamp()
+        });
+
+        e.target.reset();
+        toast(`Rider "${name}" created! They can now log in at /delivery/login.html.`);
+      } catch (err) {
+        toast(
+          err.code === "auth/email-already-in-use"
+            ? "This email already has a Firebase Auth account. Use a different email for this rider."
+            : err.message || "Failed to create rider account.",
+          true
+        );
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Create Rider Account";
+      }
+    });
+
+    requireAdmin(async () => {
+      const oSnap = await getDocs(collection(db, "orders"));
+      allOrders = oSnap.docs.map((d) => d.data());
+
+      onSnapshot(collection(db, "deliveryPartners"), (snap) => {
+        renderRiders(snap.docs);
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

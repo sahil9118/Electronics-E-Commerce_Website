@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Profile — ElectroMart</title>
+  <link rel="stylesheet" href="css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/checkout.css" />
+  <link rel="stylesheet" href="css/profile.css?v=20261221-1" />
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main class="container section profile-page">
+    <h1 class="section-title" style="margin-bottom:1.5rem;">My Profile &amp; Addresses</h1>
+
+    <div class="profile-layout">
+        <div class="checkout-card profile-account-card">
+          <h2>Account Information</h2>
+          <form id="profileUpdateForm" style="display:flex;flex-direction:column;gap:0.85rem;">
+            <div>
+              <label for="profName" style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:0.3rem;">Full Name</label>
+              <input type="text" id="profName" required placeholder="Enter your full name" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+            </div>
+            <div>
+              <label for="profEmail" style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:0.3rem;">Email Address</label>
+              <input type="email" id="profEmail" readonly style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:8px;background:#F1F5F9;color:var(--text-muted);" />
+            </div>
+            <div>
+              <label for="profMobile" style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:0.3rem;">Mobile Number</label>
+              <input type="tel" id="profMobile" placeholder="10-digit Mobile Number" maxlength="10" style="width:100%;padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+            </div>
+            <button type="submit" id="updateProfileBtn" class="btn btn-primary" style="width:fit-content;">Update Profile</button>
+          </form>
+        </div>
+
+      <div class="checkout-card profile-address-form-card">
+        <h2>Add New Address</h2>
+        <form id="addressForm" style="display:flex;flex-direction:column;gap:0.85rem;">
+          <input type="text" id="addrName" required placeholder="Full Name" style="padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+          <input type="tel" id="addrMobile" required placeholder="10-digit Mobile" maxlength="10" style="padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+          <input type="text" id="addrStreet" required placeholder="House No, Street, Area" style="padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+          <div class="form-grid-2">
+            <input type="text" id="addrCity" required placeholder="City" style="padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+            <input type="text" id="addrState" required placeholder="State" style="padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+          </div>
+          <input type="text" id="addrPincode" required placeholder="PIN Code" maxlength="6" style="padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+          <button type="submit" id="saveAddressBtn" class="btn btn-primary">Save Address</button>
+        </form>
+      </div>
+      <div class="checkout-card profile-saved-card">
+        <h2>Saved Addresses</h2>
+        <div id="savedAddressesList">Loading...</div>
+      </div>
+      <div class="checkout-card profile-delete-card" style="border-color:#FECACA;background:#FEF2F2;">
+        <h2 style="color:var(--danger);">Delete Account</h2>
+        <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:0.9rem;">
+          Permanently delete your account, profile data, and cart. This action cannot be undone.
+        </p>
+        <button type="button" id="deleteAccountBtn" class="btn" style="background:var(--danger);color:#fff;">Delete My Account</button>
+      </div>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script type="module" src="js/navbar.js?v=20261221-7"></script>
+  <script type="module" src="js/profile.js?v=20261221-1"></script>
+  <script defer src="js/motion.js?v=20261221-1"></script>
+</body>
+</html>

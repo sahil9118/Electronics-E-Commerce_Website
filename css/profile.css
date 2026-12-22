@@ -1,0 +1,66 @@
+.profile-page {
+  max-width: 1200px;
+}
+
+.profile-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.profile-layout > .checkout-card {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.profile-saved-card,
+.profile-delete-card {
+  grid-column: 1 / -1;
+}
+
+.profile-page input {
+  min-width: 0;
+}
+
+.profile-page input:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 1px;
+}
+
+.profile-address-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.profile-address-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #FBFDFF;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.profile-address-item:hover { border-color: #BFDBFE; box-shadow: var(--shadow-sm); }
+
+.profile-address-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+  .profile-layout,
+  .profile-address-list {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-saved-card,
+  .profile-delete-card {
+    grid-column: auto;
+  }
+}

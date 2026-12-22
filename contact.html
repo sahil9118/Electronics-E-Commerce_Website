@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Us — ElectroMart</title>
+  <link rel="stylesheet" href="css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <style>
+    .contact-card { margin-top: 1.5rem !important; margin-bottom: 2rem !important; }
+    .contact-card input, .contact-card textarea { background: #FBFDFF; transition: border-color .2s ease, box-shadow .2s ease; }
+    .contact-card input:focus, .contact-card textarea:focus { border-color: #2563EB !important; box-shadow: 0 0 0 4px rgba(37,99,235,.12); outline: none; }
+    @media (max-width: 600px) { .contact-card { padding: 1.5rem !important; } }
+  </style>
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main class="container section">
+    <div class="contact-card" style="max-width:640px;margin:0 auto;background:#fff;padding:2.5rem;border-radius:16px;border:1px solid var(--border);box-shadow:var(--shadow-sm);">
+      <h1 class="section-title" style="margin-bottom:0.5rem;">Contact Us</h1>
+      <p style="color:var(--text-muted);margin-bottom:1.5rem;">Have a question about an order or product? Send us a message.</p>
+      <form id="contactForm" style="display:flex;flex-direction:column;gap:1rem;">
+        <div>
+          <label style="display:block;font-weight:600;margin-bottom:0.35rem;">Full Name</label>
+          <input type="text" required placeholder="Your name" style="width:100%;padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        </div>
+        <div>
+          <label style="display:block;font-weight:600;margin-bottom:0.35rem;">Email Address</label>
+          <input type="email" required placeholder="you@example.com" style="width:100%;padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        </div>
+        <div>
+          <label style="display:block;font-weight:600;margin-bottom:0.35rem;">Message</label>
+          <textarea rows="4" required placeholder="How can we help?" style="width:100%;padding:0.7rem;border:1px solid var(--border);border-radius:8px;"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Send Message</button>
+      </form>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+  <script type="module" src="js/navbar.js?v=20261221-7"></script>
+  <script type="module">
+    import { showToast } from "./js/navbar.js?v=20261221-7";
+    document.getElementById("contactForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      showToast("Message received! Our support team will reply shortly.", "success");
+      e.target.reset();
+    });
+  </script>
+  <script defer src="js/motion.js?v=20261221-1"></script>
+</body>
+</html>

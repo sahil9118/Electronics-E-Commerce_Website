@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delivery Dashboard — ElectroMart</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <style>
+    .delivery-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 520px) { .delivery-stats { grid-template-columns: 1fr !important; } }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container">
+      <div class="navbar-top">
+        <a href="dashboard.html" class="brand-logo">Electro<span>Delivery</span></a>
+        <div class="nav-actions">
+          <span id="riderEmail" style="font-size:0.85rem;color:#E0E7FF;"></span>
+          <button type="button" id="riderLogoutBtn" class="btn btn-outline" style="padding:0.4rem 0.85rem;font-size:0.82rem;">Logout</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding:1.5rem 1rem 3rem;">
+    <div class="delivery-stats" style="display:grid;gap:0.85rem;margin-bottom:1.5rem;">
+      <div style="background:#fff;padding:1rem;border-radius:14px;border:1px solid var(--border);text-align:center;box-shadow:var(--shadow-sm);">
+        <div style="font-size:0.78rem;color:var(--text-muted);font-weight:600;">TO PICK UP</div>
+        <div id="cntPickup" style="font-size:1.6rem;font-weight:800;color:var(--primary);">0</div>
+      </div>
+      <div style="background:#fff;padding:1rem;border-radius:14px;border:1px solid var(--border);text-align:center;box-shadow:var(--shadow-sm);">
+        <div style="font-size:0.78rem;color:var(--text-muted);font-weight:600;">OUT FOR DELIVERY</div>
+        <div id="cntActive" style="font-size:1.6rem;font-weight:800;color:var(--accent);">0</div>
+      </div>
+      <div style="background:#fff;padding:1rem;border-radius:14px;border:1px solid var(--border);text-align:center;box-shadow:var(--shadow-sm);">
+        <div style="font-size:0.78rem;color:var(--text-muted);font-weight:600;">DELIVERED</div>
+        <div id="cntDone" style="font-size:1.6rem;font-weight:800;color:var(--success);">0</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.25rem;" id="deliveryTabs">
+      <button type="button" class="btn btn-primary" data-tab="active">Active Deliveries</button>
+      <button type="button" class="btn btn-outline" data-tab="delivered">Completed</button>
+    </div>
+
+    <div id="deliveryToast" style="display:none;margin-bottom:1rem;padding:0.75rem 1rem;border-radius:6px;background:#F0FDF4;color:#16A34A;border:1px solid #BBF7D0;font-weight:600;"></div>
+
+    <div id="deliveryOrdersList" style="display:grid;gap:1rem;">
+      <p style="color:var(--text-muted);">Loading deliveries...</p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { db, functions } from "../js/firebase-config.js";
+    import { requireDelivery, deliveryLogout } from "../js/delivery-auth.js";
+    import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+    import {
+      collection,
+      onSnapshot,
+      doc,
+      updateDoc,
+      addDoc,
+      arrayUnion,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    let allOrders = [];
+    let currentTab = "active";
+
+    function toast(msg) {
+      const el = document.getElementById("deliveryToast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => (el.style.display = "none"), 3500);
+    }
+
+    function renderDeliveries() {
+      const toPickup = allOrders.filter((o) => o.status === "Shipped");
+      const outForDelivery = allOrders.filter((o) => o.status === "Out for Delivery");
+      const delivered = allOrders.filter((o) => o.status === "Delivered");
+
+      document.getElementById("cntPickup").textContent = toPickup.length;
+      document.getElementById("cntActive").textContent = outForDelivery.length;
+      document.getElementById("cntDone").textContent = delivered.length;
+
+      const list = currentTab === "active" ? [...outForDelivery, ...toPickup] : delivered;
+      const container = document.getElementById("deliveryOrdersList");
+
+      if (list.length === 0) {
+        container.innerHTML = `<div style="background:#fff;padding:1.5rem;border-radius:14px;border:1px solid var(--border);color:var(--text-muted);box-shadow:var(--shadow-sm);">No ${currentTab === "active" ? "active" : "completed"} deliveries yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = list
+        .map((o) => {
+          const isCod = o.paymentMethod === "COD" && o.paymentStatus !== "Paid";
+          return `
+          <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:1.25rem;box-shadow:var(--shadow-sm);">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+              <div>
+                <strong style="font-size:1.05rem;">#${o.orderId}</strong>
+                <div style="font-size:0.8rem;color:var(--text-muted);">AWB: ${o.trackingNumber || "-"}</div>
+              </div>
+              <span style="padding:0.25rem 0.7rem;border-radius:999px;font-size:0.8rem;font-weight:700;background:${o.status === "Delivered" ? "#F0FDF4" : "#EFF6FF"};color:${o.status === "Delivered" ? "var(--success)" : "var(--primary)"};">${o.status}</span>
+            </div>
+
+            <div style="font-size:0.9rem;line-height:1.65;margin-bottom:0.85rem;">
+              <strong>${o.customerName || "-"}</strong> &bull;
+              <a href="tel:${o.customerMobile || ""}" style="color:var(--primary);font-weight:600;">${o.customerMobile || "-"}</a><br />
+              ${o.address?.street || ""}, ${o.address?.city || ""}, ${o.address?.state || ""} - ${o.address?.pincode || ""}
+            </div>
+
+            <div style="padding:0.65rem 0.85rem;border-radius:6px;background:${isCod ? "#FFFBEB" : "#F0FDF4"};border:1px solid ${isCod ? "#FDE68A" : "#BBF7D0"};font-size:0.88rem;font-weight:700;margin-bottom:0.9rem;color:${isCod ? "#B45309" : "var(--success)"};">
+              ${isCod ? `Collect Cash: ₹${Number(o.totalAmount || 0).toLocaleString("en-IN")}` : `PAID Online (₹${Number(o.totalAmount || 0).toLocaleString("en-IN")})`}
+            </div>
+
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+              ${
+                o.status === "Shipped"
+                  ? `<button type="button" class="btn btn-primary" onclick="window.startDelivery('${o.id}')">Pick Up &amp; Start Delivery</button>`
+                  : ""
+              }
+              ${
+                o.status === "Out for Delivery"
+                  ? `<button type="button" class="btn btn-accent" onclick="window.completeDelivery('${o.id}')">Mark Delivered (OTP)</button>`
+                  : ""
+              }
+            </div>
+          </div>`;
+        })
+        .join("");
+    }
+
+    window.startDelivery = async (id) => {
+      const o = allOrders.find((x) => x.id === id);
+      if (!o) return;
+      await updateDoc(doc(db, "orders", id), {
+        status: "Out for Delivery",
+        currentLocation: `Out for delivery in ${o.address?.city || "your area"}`,
+        statusHistory: arrayUnion({
+          status: "Out for Delivery",
+          timestamp: new Date().toISOString(),
+          location: o.address?.city || "Local Delivery Hub",
+          note: "Delivery partner picked up your package and is on the way."
+        }),
+        updatedAt: serverTimestamp()
+      });
+      if (o.userId) {
+        await addDoc(collection(db, "notifications"), {
+          userId: o.userId,
+          orderId: o.orderId,
+          title: "Out for Delivery!",
+          message: `Your order ${o.orderId} is out for delivery. View the delivery code on the tracking page and share it on arrival.`,
+          read: false,
+          createdAt: serverTimestamp()
+        }).catch(() => {});
+      }
+      toast(`Order #${o.orderId} is now Out for Delivery!`);
+    };
+
+    window.completeDelivery = async (id) => {
+      const o = allOrders.find((x) => x.id === id);
+      if (!o) return;
+      const entered = prompt("Enter the customer's 4-digit delivery code:");
+      if (entered === null) return;
+      try {
+        const complete = httpsCallable(functions, "completeDelivery");
+        await complete({ orderId: id, otp: entered.trim() });
+        toast(`Order #${o.orderId} delivered!`);
+      } catch (err) {
+        alert(err?.message || "Unable to complete delivery. Check the code and try again.");
+      }
+    };
+
+    document.querySelectorAll("#deliveryTabs button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#deliveryTabs button").forEach((b) => (b.className = "btn btn-outline"));
+        btn.className = "btn btn-primary";
+        currentTab = btn.dataset.tab;
+        renderDeliveries();
+      });
+    });
+
+    document.getElementById("riderLogoutBtn").addEventListener("click", deliveryLogout);
+
+    requireDelivery((user) => {
+      document.getElementById("riderEmail").textContent = user.email || "";
+      onSnapshot(collection(db, "orders"), (snap) => {
+        allOrders = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter(
+            (o) =>
+              ["Shipped", "Out for Delivery", "Delivered"].includes(o.status) &&
+              (!o.assignedRiderUid || o.assignedRiderUid === user.uid || o.assignedRiderEmail === user.email)
+          )
+          .sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+        renderDeliveries();
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory &amp; Stock Alerts — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <h1 class="section-title" style="margin-bottom:1.25rem;">Inventory &amp; Stock Alerts</h1>
+      <div id="invToast" style="display:none;margin-bottom:1rem;padding:0.75rem 1rem;border-radius:6px;background:#F0FDF4;color:#16A34A;border:1px solid #BBF7D0;font-weight:600;"></div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Product</th><th>Category</th><th>Stock</th><th>Alert</th><th>Quick Restock</th></tr></thead>
+          <tbody id="inventoryBody"><tr><td colspan="5">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script type="module">
+    import { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { ensureProductsSeeded } from "../js/admin/product-sync.js";
+    import { collection, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("inventory");
+
+    function toast(msg) {
+      const el = document.getElementById("invToast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => (el.style.display = "none"), 3000);
+    }
+
+    async function loadInventory() {
+      await ensureProductsSeeded();
+      const snap = await getDocs(collection(db, "products"));
+      const docs = snap.docs.sort((a, b) => Number(a.data().stock ?? 0) - Number(b.data().stock ?? 0));
+      document.getElementById("inventoryBody").innerHTML = docs.length
+        ? docs
+            .map((d) => {
+              const p = d.data();
+              const stock = Number(p.stock ?? 0);
+              const badge =
+                stock === 0
+                  ? `<span class="badge-pill badge-red">Out of Stock</span>`
+                  : stock <= 5
+                    ? `<span class="badge-pill badge-amber">Low Stock</span>`
+                    : `<span class="badge-pill badge-green">Healthy</span>`;
+              return `
+              <tr>
+                <td><strong>${p.name}</strong></td>
+                <td>${p.category || "-"}</td>
+                <td>${stock}</td>
+                <td>${badge}</td>
+                <td style="display:flex;gap:0.4rem;align-items:center;">
+                  <input type="number" id="stk_${d.id}" value="${stock}" min="0" style="width:74px;padding:0.35rem;border:1px solid var(--border);border-radius:4px;" />
+                  <button type="button" class="btn btn-primary" style="padding:0.32rem 0.65rem;font-size:0.78rem;" onclick="window.saveStock('${d.id}')">Update</button>
+                </td>
+              </tr>`;
+            })
+            .join("")
+        : `<tr><td colspan="5" style="color:var(--text-muted);">No products in Firestore yet.</td></tr>`;
+    }
+
+    window.saveStock = async (id) => {
+      const val = Math.max(0, Number(document.getElementById(`stk_${id}`).value || 0));
+      await updateDoc(doc(db, "products", id), { stock: val });
+      toast("Stock updated!");
+      loadInventory();
+    };
+
+    requireAdmin(loadInventory);
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

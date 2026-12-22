@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Add Product — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <main class="admin-main">
+      <h1 class="section-title" style="margin-bottom:1.5rem;">Add New Product</h1>
+
+      <form id="addProductForm" style="background:#fff;padding:2rem;border-radius:12px;border:1px solid var(--border);max-width:720px;display:flex;flex-direction:column;gap:1rem;">
+        <input type="text" id="pName" required placeholder="Product Name" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        <textarea id="pDesc" rows="3" required placeholder="Product Description" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;"></textarea>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.85rem;">
+          <input type="number" id="pPrice" required placeholder="Price (₹)" min="1" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+          <input type="number" id="pDiscountPrice" placeholder="Discount Price (₹)" min="0" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+          <input type="number" id="pStock" required placeholder="Stock Qty" min="0" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
+          <input type="text" id="pCategory" required placeholder="Category (e.g. Smartphones)" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+          <input type="text" id="pBrand" required placeholder="Brand (e.g. Apple, Samsung)" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        </div>
+
+        <textarea id="pSpecs" rows="3" placeholder='Specifications JSON (e.g. {"RAM":"8GB","Storage":"256GB"})' style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;"></textarea>
+
+        <div>
+          <label style="display:block;font-weight:600;margin-bottom:0.35rem;">Product Images (Multiple allowed)</label>
+          <input type="file" id="pImages" accept="image/*" multiple required />
+        </div>
+
+        <div style="display:flex;gap:1.5rem;">
+          <label><input type="checkbox" id="pFeatured" /> Featured Product</label>
+          <label><input type="checkbox" id="pBestSeller" /> Best Seller</label>
+        </div>
+
+        <button type="submit" id="saveProductBtn" class="btn btn-primary" style="width:fit-content;">Save Product</button>
+      </form>
+    </main>
+  </div>
+
+  <script type="module">
+    import { db, storage } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+
+    renderAdminSidebar("add-product");
+
+    requireAdmin(() => {
+      document.getElementById("addProductForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("saveProductBtn");
+        btn.disabled = true;
+        btn.textContent = "Uploading...";
+
+        try {
+          const files = document.getElementById("pImages").files;
+          const imageUrls = [];
+          for (const file of files) {
+            const storageRef = ref(storage, `products/${Date.now()}_${file.name}`);
+            await uploadBytes(storageRef, file);
+            imageUrls.push(await getDownloadURL(storageRef));
+          }
+
+          let specs = {};
+          const specsRaw = document.getElementById("pSpecs").value.trim();
+          if (specsRaw) specs = JSON.parse(specsRaw);
+
+          await addDoc(collection(db, "products"), {
+            name: document.getElementById("pName").value.trim(),
+            description: document.getElementById("pDesc").value.trim(),
+            price: Number(document.getElementById("pPrice").value),
+            discountPrice: Number(document.getElementById("pDiscountPrice").value || 0),
+            stock: Number(document.getElementById("pStock").value),
+            category: document.getElementById("pCategory").value.trim(),
+            brand: document.getElementById("pBrand").value.trim(),
+            specifications: specs,
+            images: imageUrls,
+            featured: document.getElementById("pFeatured").checked,
+            bestSeller: document.getElementById("pBestSeller").checked,
+            active: true,
+            createdAt: serverTimestamp()
+          });
+
+          alert("Product added successfully!");
+          window.location.href = "products.html";
+        } catch (err) {
+          alert(err.message || "Failed to add product.");
+          btn.disabled = false;
+          btn.textContent = "Save Product";
+        }
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

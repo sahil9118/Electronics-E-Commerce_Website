@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Reports — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+        <h1 class="section-title">Sales Reports</h1>
+        <button type="button" class="btn btn-outline" onclick="window.print()">Print Report</button>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card green"><div class="kpi-label">Gross Sales</div><div class="kpi-value" id="repGross">₹0</div></div>
+        <div class="kpi-card"><div class="kpi-label">COD Revenue</div><div class="kpi-value" id="repCodRev">₹0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Online Revenue</div><div class="kpi-value" id="repOnlineRev">₹0</div></div>
+        <div class="kpi-card orange"><div class="kpi-label">Delivered Orders</div><div class="kpi-value" id="repDelivered">0</div></div>
+      </div>
+
+      <div class="admin-card">
+        <h2 style="font-size:1.1rem;margin-bottom:0.9rem;color:#0F172A;">Payment Method Split</h2>
+        <div id="paySplitBox" style="display:flex;flex-direction:column;gap:0.85rem;"></div>
+      </div>
+    </main>
+  </div>
+  <script type="module">
+    import { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("reports");
+    requireAdmin(async () => {
+      const snap = await getDocs(collection(db, "orders"));
+      const orders = snap.docs.map((d) => d.data()).filter((o) => o.status !== "Cancelled");
+      const gross = orders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+      const codOrders = orders.filter((o) => o.paymentMethod === "COD");
+      const onlineOrders = orders.filter((o) => o.paymentMethod !== "COD");
+      const codRev = codOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+      const onlineRev = onlineOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+
+      document.getElementById("repGross").textContent = `₹${gross.toLocaleString("en-IN")}`;
+      document.getElementById("repCodRev").textContent = `₹${codRev.toLocaleString("en-IN")}`;
+      document.getElementById("repOnlineRev").textContent = `₹${onlineRev.toLocaleString("en-IN")}`;
+      document.getElementById("repDelivered").textContent = orders.filter((o) => o.status === "Delivered").length;
+
+      const totalCount = Math.max(orders.length, 1);
+      document.getElementById("paySplitBox").innerHTML = `
+        <div>
+          <div style="display:flex;justify-content:space-between;font-weight:600;font-size:0.88rem;"><span>Cash on Delivery (${codOrders.length} orders)</span><span>₹${codRev.toLocaleString("en-IN")}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((codOrders.length / totalCount) * 100)}%;background:#F97316;"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-weight:600;font-size:0.88rem;"><span>Online / Razorpay (${onlineOrders.length} orders)</span><span>₹${onlineRev.toLocaleString("en-IN")}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((onlineOrders.length / totalCount) * 100)}%;background:#16A34A;"></div></div>
+        </div>
+      `;
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

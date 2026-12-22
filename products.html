@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All Products — ElectroMart</title>
+  <link rel="stylesheet" href="css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/product.css" />
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main class="container">
+    <div class="products-layout">
+      <button type="button" id="toggleFiltersBtn" class="mobile-filter-toggle" aria-expanded="false" aria-controls="productsFilters">Filters &amp; Categories <span aria-hidden="true">▾</span></button>
+      <aside class="filters-sidebar" id="productsFilters">
+        <div class="filter-group">
+          <h3>Categories</h3>
+          <div id="categoryFilterList">
+            <label class="filter-option"><input type="radio" name="categoryFilter" value="" checked /> All Categories</label>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <h3>Brand</h3>
+          <select id="brandFilter" class="sort-select" style="width:100%;">
+            <option value="">All Brands</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <h3>Max Price</h3>
+          <select id="maxPriceFilter" class="sort-select" style="width:100%;">
+            <option value="0">Any Price</option>
+            <option value="5000">Under ₹5,000</option>
+            <option value="20000">Under ₹20,000</option>
+            <option value="50000">Under ₹50,000</option>
+            <option value="100000">Under ₹1,00,000</option>
+          </select>
+        </div>
+      </aside>
+
+      <section>
+        <div class="products-toolbar">
+          <div>
+            <h1 id="pageTitle" style="font-size:1.35rem;color:var(--primary);">All Products</h1>
+            <span id="resultsCount" style="font-size:0.85rem;color:var(--text-muted);">Loading...</span>
+          </div>
+          <div>
+            <select id="sortSelect" class="sort-select">
+              <option value="newest">Sort: Newest</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="product-grid" id="productsGrid">
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script type="module" src="js/navbar.js?v=20261221-7"></script>
+  <script type="module" src="js/products.js?v=20261221-motion1"></script>
+  <script defer src="js/motion.js?v=20261221-1"></script>
+</body>
+</html>

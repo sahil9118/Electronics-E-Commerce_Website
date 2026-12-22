@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edit Product — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <main class="admin-main">
+      <h1 class="section-title" style="margin-bottom:1.5rem;">Edit Product</h1>
+      <form id="editProductForm" style="background:#fff;padding:2rem;border-radius:12px;border:1px solid var(--border);max-width:720px;display:flex;flex-direction:column;gap:1rem;">
+        <input type="text" id="pName" required placeholder="Product Name" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        <textarea id="pDesc" rows="3" required placeholder="Product Description" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;"></textarea>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.85rem;">
+          <input type="number" id="pPrice" required placeholder="Price" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+          <input type="number" id="pDiscountPrice" placeholder="Discount Price" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+          <input type="number" id="pStock" required placeholder="Stock" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
+          <input type="text" id="pCategory" required placeholder="Category" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+          <input type="text" id="pBrand" required placeholder="Brand" style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;" />
+        </div>
+        <div style="display:flex;gap:1.5rem;">
+          <label><input type="checkbox" id="pFeatured" /> Featured</label>
+          <label><input type="checkbox" id="pBestSeller" /> Best Seller</label>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:fit-content;">Update Product</button>
+      </form>
+    </main>
+  </div>
+
+  <script type="module">
+    import { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("products");
+    const productId = new URLSearchParams(window.location.search).get("id");
+
+    requireAdmin(async () => {
+      if (!productId) return (window.location.href = "products.html");
+      const snap = await getDoc(doc(db, "products", productId));
+      if (!snap.exists()) return (window.location.href = "products.html");
+      const p = snap.data();
+
+      document.getElementById("pName").value = p.name || "";
+      document.getElementById("pDesc").value = p.description || "";
+      document.getElementById("pPrice").value = p.price || 0;
+      document.getElementById("pDiscountPrice").value = p.discountPrice || 0;
+      document.getElementById("pStock").value = p.stock ?? 0;
+      document.getElementById("pCategory").value = p.category || "";
+      document.getElementById("pBrand").value = p.brand || "";
+      document.getElementById("pFeatured").checked = Boolean(p.featured);
+      document.getElementById("pBestSeller").checked = Boolean(p.bestSeller);
+
+      document.getElementById("editProductForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await updateDoc(doc(db, "products", productId), {
+          name: document.getElementById("pName").value.trim(),
+          description: document.getElementById("pDesc").value.trim(),
+          price: Number(document.getElementById("pPrice").value),
+          discountPrice: Number(document.getElementById("pDiscountPrice").value || 0),
+          stock: Number(document.getElementById("pStock").value),
+          category: document.getElementById("pCategory").value.trim(),
+          brand: document.getElementById("pBrand").value.trim(),
+          featured: document.getElementById("pFeatured").checked,
+          bestSeller: document.getElementById("pBestSeller").checked
+        });
+        alert("Product updated!");
+        window.location.href = "products.html";
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

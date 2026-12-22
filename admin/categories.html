@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Categories — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+  <style>
+    .cat-tabs {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .cat-tab-btn {
+      padding: 0.42rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #334155;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .cat-tab-btn:hover {
+      border-color: var(--primary, #2874F0);
+      color: var(--primary, #2874F0);
+    }
+    .cat-tab-btn.active {
+      background: var(--primary, #2874F0);
+      border-color: var(--primary, #2874F0);
+      color: #fff;
+    }
+    .cat-group-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 1.25rem;
+      overflow: hidden;
+    }
+    .cat-group-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.95rem 1.25rem;
+      background: #F8FAFC;
+      border-bottom: 1px solid var(--border);
+    }
+    .cat-group-title {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .prod-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      min-width: 210px;
+    }
+    .prod-thumb {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      object-fit: contain;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      padding: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.25rem;">
+        <div>
+          <h1 class="section-title" style="margin-bottom:0.2rem;">Category Management</h1>
+          <p id="catSummary" style="font-size:0.86rem;color:var(--text-muted);">Loading categories and products...</p>
+        </div>
+        <a href="add-product.html" class="btn btn-primary">+ Add Product</a>
+      </div>
+
+      <div class="admin-card">
+        <form id="catForm" style="display:flex;gap:0.75rem;flex-wrap:wrap;max-width:560px;">
+          <input type="text" id="catName" required placeholder="Category Name" style="flex:1;min-width:180px;padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+          <input type="text" id="catIcon" placeholder="Icon (e.g. 📱)" style="width:130px;padding:0.65rem;border:1px solid var(--border);border-radius:8px;" />
+          <button type="submit" class="btn btn-primary">Add</button>
+        </form>
+      </div>
+
+      <div class="admin-table-wrap" style="margin-bottom:1.75rem;">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Icon</th>
+              <th>Name</th>
+              <th>Products</th>
+              <th>Source</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="catBody">
+            <tr><td colspan="5" style="color:var(--text-muted);">Loading categories...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.85rem;">
+        <h2 style="font-size:1.15rem;font-weight:800;color:#0F172A;">Products by Category</h2>
+        <input type="text" id="catProdSearch" placeholder="Search product name or brand..." style="width:100%;max-width:300px;padding:0.55rem 0.8rem;border:1px solid var(--border);border-radius:8px;background:#fff;" />
+      </div>
+
+      <div class="cat-tabs" id="catTabs"></div>
+      <div id="catProductsContainer"></div>
+    </main>
+  </div>
+
+  <script type="module">
+    import { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import {
+      collection,
+      getDocs,
+      addDoc,
+      deleteDoc,
+      doc
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("categories");
+
+    const DEFAULT_ICONS = {
+      smartphones: "📱",
+      laptops: "💻",
+      "smart watches": "⌚",
+      headphones: "🎧",
+      televisions: "📺",
+      cameras: "📷",
+      "gaming accessories": "🎮",
+      speakers: "🔊"
+    };
+
+    const FALLBACK_IMG =
+      "data:image/svg+xml;charset=UTF-8," +
+      encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" rx="6" fill="#F1F5F9"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#94A3B8" font-family="Arial" font-size="9">No Img</text></svg>`
+      );
+
+    let savedCategories = [];
+    let allProducts = [];
+    let mergedCategories = [];
+    let selectedCategory = "ALL";
+
+    function getIcon(name, savedIcon) {
+      if (savedIcon && savedIcon.trim()) return savedIcon.trim();
+      return DEFAULT_ICONS[(name || "").trim().toLowerCase()] || "🔌";
+    }
+
+    function escapeAttr(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function buildMergedCategories() {
+      const map = new Map();
+
+      for (const c of savedCategories) {
+        const key = (c.name || "").trim().toLowerCase();
+        if (!key) continue;
+        map.set(key, {
+          id: c.id,
+          name: c.name.trim(),
+          icon: getIcon(c.name, c.icon),
+          saved: true,
+          products: []
+        });
+      }
+
+      for (const p of allProducts) {
+        const catName = (p.category || "Uncategorized").trim() || "Uncategorized";
+        const key = catName.toLowerCase();
+        if (!map.has(key)) {
+          map.set(key, {
+            id: null,
+            name: catName,
+            icon: getIcon(catName, ""),
+            saved: false,
+            products: []
+          });
+        }
+        map.get(key).products.push(p);
+      }
+
+      mergedCategories = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+      for (const c of mergedCategories) {
+        c.products.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      }
+    }
+
+    function renderCategoryTable() {
+      const tbody = document.getElementById("catBody");
+      const summary = document.getElementById("catSummary");
+
+      if (summary) {
+        summary.textContent = `${mergedCategories.length} categories • ${allProducts.length} products loaded from Firestore`;
+      }
+
+      if (!mergedCategories.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">No categories or products found yet. Add a category above or add products from the Products page.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = mergedCategories
+        .map((c) => {
+          const safeName = escapeAttr(c.name);
+          const actionHtml = c.saved
+            ? `<button type="button" onclick="window.selectCatFilter('${safeName}')" class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.8rem;">View Products</button>
+               <button type="button" onclick="window.delCat('${c.id}')" class="btn btn-outline" style="color:var(--danger);border-color:var(--danger);padding:0.28rem 0.65rem;font-size:0.8rem;">Delete</button>`
+            : `<button type="button" onclick="window.selectCatFilter('${safeName}')" class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.8rem;">View Products</button>
+               <button type="button" onclick="window.saveCatFromProduct('${safeName}', '${escapeAttr(c.icon)}')" class="btn btn-primary" style="padding:0.28rem 0.65rem;font-size:0.8rem;">Save</button>`;
+          return `
+            <tr>
+              <td style="font-size:1.25rem;">${c.icon}</td>
+              <td><strong>${escapeAttr(c.name)}</strong></td>
+              <td><span class="badge-pill ${c.products.length > 0 ? "badge-blue" : "badge-amber"}">${c.products.length} product${c.products.length === 1 ? "" : "s"}</span></td>
+              <td><span class="badge-pill ${c.saved ? "badge-green" : "badge-amber"}">${c.saved ? "Saved" : "From Products"}</span></td>
+              <td style="display:flex;gap:0.45rem;flex-wrap:wrap;">${actionHtml}</td>
+            </tr>`;
+        })
+        .join("");
+    }
+
+    function renderCategoryTabs() {
+      const tabsEl = document.getElementById("catTabs");
+      if (!tabsEl) return;
+
+      const allBtn = `<button type="button" class="cat-tab-btn ${selectedCategory === "ALL" ? "active" : ""}" onclick="window.selectCatFilter('ALL')">All (${allProducts.length})</button>`;
+      const catBtns = mergedCategories
+        .map(
+          (c) =>
+            `<button type="button" class="cat-tab-btn ${selectedCategory === c.name ? "active" : ""}" onclick="window.selectCatFilter('${escapeAttr(c.name)}')">${c.icon} ${escapeAttr(c.name)} (${c.products.length})</button>`
+        )
+        .join("");
+
+      tabsEl.innerHTML = allBtn + catBtns;
+    }
+
+    function renderProductsByCategory() {
+      const container = document.getElementById("catProductsContainer");
+      const q = (document.getElementById("catProdSearch")?.value || "").trim().toLowerCase();
+
+      const groups = selectedCategory === "ALL"
+        ? mergedCategories
+        : mergedCategories.filter((c) => c.name === selectedCategory);
+
+      const cardsHtml = groups
+        .map((c) => {
+          const items = q
+            ? c.products.filter(
+                (p) =>
+                  (p.name || "").toLowerCase().includes(q) ||
+                  (p.brand || "").toLowerCase().includes(q)
+              )
+            : c.products;
+
+          if (q && items.length === 0) return "";
+
+          const rows = items.length
+            ? items
+                .map((p) => {
+                  const active = p.active !== false;
+                  const stock = Number(p.stock ?? 0);
+                  const img = (Array.isArray(p.images) && p.images[0]) || p.image || FALLBACK_IMG;
+                  const finalPrice = Number(p.discountPrice || p.price || 0);
+                  return `
+                    <tr>
+                      <td>
+                        <div class="prod-cell">
+                          <img src="${escapeAttr(img)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeAttr(p.name)}" class="prod-thumb" loading="lazy" />
+                          <div>
+                            <strong>${escapeAttr(p.name)}</strong>
+                            <div style="font-size:0.78rem;color:var(--text-muted);">${escapeAttr(p.brand || "")}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <strong>₹${finalPrice.toLocaleString("en-IN")}</strong>
+                        ${p.discountPrice && p.discountPrice < p.price ? `<div style="font-size:0.76rem;color:var(--text-muted);text-decoration:line-through;">₹${Number(p.price).toLocaleString("en-IN")}</div>` : ""}
+                      </td>
+                      <td><span class="badge-pill ${stock === 0 ? "badge-red" : stock <= 5 ? "badge-amber" : "badge-green"}">${stock}</span></td>
+                      <td><span class="badge-pill ${active ? "badge-green" : "badge-red"}">${active ? "Active" : "Inactive"}</span></td>
+                      <td><a href="edit-product.html?id=${encodeURIComponent(p.id)}" class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.8rem;">Edit</a></td>
+                    </tr>`;
+                })
+                .join("")
+            : `<tr><td colspan="5" style="color:var(--text-muted);">No products in this category yet.</td></tr>`;
+
+          return `
+            <div class="cat-group-card">
+              <div class="cat-group-header">
+                <div class="cat-group-title">
+                  <span style="font-size:1.25rem;">${c.icon}</span>
+                  <span>${escapeAttr(c.name)}</span>
+                  <span class="badge-pill badge-blue">${items.length}</span>
+                </div>
+                <a href="products.html" class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.8rem;">Manage Products</a>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Price</th>
+                      <th>Stock</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>
+            </div>`;
+        })
+        .filter(Boolean)
+        .join("");
+
+      container.innerHTML =
+        cardsHtml ||
+        `<div class="admin-card" style="color:var(--text-muted);">No matching products found.</div>`;
+    }
+
+    async function loadData() {
+      const [catSnap, prodSnap] = await Promise.all([
+        getDocs(collection(db, "categories")),
+        getDocs(collection(db, "products"))
+      ]);
+
+      savedCategories = catSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      allProducts = prodSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+      buildMergedCategories();
+      if (selectedCategory !== "ALL" && !mergedCategories.some((c) => c.name === selectedCategory)) {
+        selectedCategory = "ALL";
+      }
+      renderCategoryTable();
+      renderCategoryTabs();
+      renderProductsByCategory();
+    }
+
+    window.selectCatFilter = (name) => {
+      selectedCategory = name;
+      renderCategoryTabs();
+      renderProductsByCategory();
+      document.getElementById("catTabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    window.saveCatFromProduct = async (name, icon) => {
+      await addDoc(collection(db, "categories"), { name, icon: icon || "🔌" });
+      await loadData();
+    };
+
+    window.delCat = async (id) => {
+      if (!confirm("Delete this category?")) return;
+      await deleteDoc(doc(db, "categories", id));
+      await loadData();
+    };
+
+    document.getElementById("catProdSearch")?.addEventListener("input", renderProductsByCategory);
+
+    requireAdmin(() => {
+      loadData();
+      document.getElementById("catForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("catName").value.trim();
+        const icon = document.getElementById("catIcon").value.trim() || getIcon(name, "");
+        if (!name) return;
+        await addDoc(collection(db, "categories"), { name, icon });
+        e.target.reset();
+        await loadData();
+      });
+    });
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

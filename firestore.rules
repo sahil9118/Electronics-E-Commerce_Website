@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function isDelivery() {
+      return isSignedIn() && (
+        request.auth.token.delivery == true ||
+        request.auth.token.admin == true ||
+        (exists(/databases/$(database)/documents/deliveryPartners/$(request.auth.uid))
+          && get(/databases/$(database)/documents/deliveryPartners/$(request.auth.uid)).data.active == true)
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+                    && (!('role' in request.resource.data) || request.resource.data.role == 'customer')
+                    && !('admin' in request.resource.data);
+      allow update: if isAdmin() || (
+                    isOwner(userId)
+                    && request.resource.data.role == resource.data.role
+                    && !('admin' in request.resource.data)
+                  );
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow read: if isOwner(adminId) || isAdmin();
+      allow write: if false;
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /brands/{brandId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /carts/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /addresses/{addressId} {
+      allow read, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin() || isDelivery());
+      // Orders are created by Cloud Functions after trusted price and stock checks.
+      allow create: if false;
+      allow update: if (isAdmin()
+        && !(request.resource.data.status == 'Cancelled' && resource.data.status != 'Cancelled')) || (
+        isDelivery()
+        && resource.data.status == 'Shipped'
+        && request.resource.data.status == 'Out for Delivery'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'currentLocation', 'statusHistory', 'updatedAt'
+        ])
+      ) || (
+        isOwner(resource.data.userId) && (
+          (resource.data.status == 'Delivered'
+            && request.resource.data.status == 'Return Requested'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'returnReason', 'statusHistory', 'updatedAt'
+            ]))
+        )
+      );
+    }
+
+    match /deliveryOtps/{orderId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /deliveryPartners/{partnerId} {
+      allow read: if isAdmin() || isDelivery();
+      allow write: if isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    match /coupons/{couponId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read, update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() || isDelivery() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

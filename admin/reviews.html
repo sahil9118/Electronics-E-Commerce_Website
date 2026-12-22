@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reviews — ElectroAdmin</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="../css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <h1 class="section-title" style="margin-bottom:1.5rem;">Review Management</h1>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Customer</th><th>Rating</th><th>Comment</th><th>Action</th></tr></thead>
+          <tbody id="reviewsBody"><tr><td colspan="4">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script type="module">
+    import { db } from "../js/firebase-config.js";
+    import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { collection, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    renderAdminSidebar("reviews");
+    async function loadReviews() {
+      const snap = await getDocs(collection(db, "reviews"));
+      document.getElementById("reviewsBody").innerHTML = snap.docs
+        .map((d) => {
+          const r = d.data();
+          return `<tr><td>${r.userName || "-"}</td><td>${r.rating} ★</td><td>${r.comment}</td><td><button onclick="window.delRev('${d.id}')" class="btn btn-outline" style="color:var(--danger);padding:0.25rem 0.6rem;">Delete</button></td></tr>`;
+        })
+        .join("") || `<tr><td colspan="4">No reviews yet.</td></tr>`;
+    }
+    window.delRev = async (id) => { await deleteDoc(doc(db, "reviews", id)); loadReviews(); };
+    requireAdmin(loadReviews);
+  </script>
+  <script defer src="../js/motion.js?v=20261221-1"></script>
+</body>
+</html>

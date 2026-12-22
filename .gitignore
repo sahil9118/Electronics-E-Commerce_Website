@@ -1,0 +1,12 @@
+serviceAccountKey.json
+.env
+.env.*
+functions/.env
+**/*-firebase-adminsdk-*.json
+*.pem
+*.p12
+node_modules/
+functions/node_modules/
+.firebase/
+firebase-debug.log
+*.log

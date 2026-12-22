@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElectroMart — Online Electronics Shopping</title>
+  <link rel="stylesheet" href="css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="css/responsive.css?v=20261221-m2" />
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main class="container">
+    <!-- Shop by Category Strip -->
+    <section class="section category-section">
+      <div class="section-card category-surface">
+        <div class="category-grid" id="categoryGrid">
+          <div class="skeleton" style="height:95px;"></div>
+          <div class="skeleton" style="height:95px;"></div>
+          <div class="skeleton" style="height:95px;"></div>
+          <div class="skeleton" style="height:95px;"></div>
+          <div class="skeleton" style="height:95px;"></div>
+          <div class="skeleton" style="height:95px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Premium Promotional Hero Banner -->
+    <section class="hero-section">
+      <div class="hero-grid">
+        <div class="hero-content">
+          <span class="hero-tag">BIG ELECTRONICS SALE &bull; UP TO 40% OFF</span>
+          <h1>Upgrade Your Tech With Top-Rated Electronics</h1>
+          <p>Shop 100% genuine smartphones, laptops, audio gear, and smart devices with fast delivery, Cash on Delivery, and secure online payments.</p>
+          <div class="hero-cta">
+            <a href="products.html" class="hero-btn-primary">Shop Deals Now &rarr;</a>
+            <a href="products.html?category=Smartphones" class="hero-btn-secondary">Explore Smartphones</a>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <img src="https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=900&q=85" alt="Featured Premium Electronics" />
+          <div class="hero-glass-card">
+            <h3>&#10004; 100% Genuine Warranty</h3>
+            <p>Free delivery above ₹999 &bull; Easy returns &bull; Live order tracking</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust / Offers Strip -->
+    <section class="section">
+      <div class="promo-strip">
+        <div class="promo-item"><span class="promo-icon">&#128666;</span><div><strong>Free Delivery</strong><div style="font-size:0.8rem;color:var(--text-muted);">On orders above ₹999</div></div></div>
+        <div class="promo-item"><span class="promo-icon">&#128179;</span><div><strong>Secure Payments</strong><div style="font-size:0.8rem;color:var(--text-muted);">Razorpay &amp; Cash on Delivery</div></div></div>
+        <div class="promo-item"><span class="promo-icon">&#128260;</span><div><strong>Easy Returns</strong><div style="font-size:0.8rem;color:var(--text-muted);">Hassle-free order cancellation</div></div></div>
+        <div class="promo-item"><span class="promo-icon">&#9989;</span><div><strong>Genuine Products</strong><div style="font-size:0.8rem;color:var(--text-muted);">Official brand warranty</div></div></div>
+      </div>
+    </section>
+
+    <!-- Best Deals on Electronics (Featured) -->
+    <section class="section">
+      <div class="section-card">
+        <div class="section-header">
+          <h2 class="section-title">Best Deals on Electronics</h2>
+          <a href="products.html" class="view-all-link">VIEW ALL</a>
+        </div>
+        <div class="product-grid" id="featuredProductsGrid">
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Best Selling / Latest Products -->
+    <section class="section">
+      <div class="section-card">
+        <div class="section-header">
+          <h2 class="section-title">Best Selling &amp; Latest Arrivals</h2>
+          <a href="products.html" class="view-all-link">VIEW ALL</a>
+        </div>
+        <div class="product-grid" id="latestProductsGrid">
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+          <div class="skeleton skeleton-card"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Category Showcase: Smartphones -->
+    <section class="section" id="smartphonesSection" style="display:none;">
+      <div class="section-card">
+        <div class="section-header">
+          <h2 class="section-title">Smartphones</h2>
+          <a href="products.html?category=Smartphones" class="view-all-link">VIEW ALL</a>
+        </div>
+        <div class="product-grid" id="smartphonesGrid"></div>
+      </div>
+    </section>
+
+    <!-- Category Showcase: Laptops -->
+    <section class="section" id="laptopsSection" style="display:none;">
+      <div class="section-card">
+        <div class="section-header">
+          <h2 class="section-title">Laptops &amp; Computers</h2>
+          <a href="products.html?category=Laptops" class="view-all-link">VIEW ALL</a>
+        </div>
+        <div class="product-grid" id="laptopsGrid"></div>
+      </div>
+    </section>
+
+    <!-- Category Showcase: Headphones & Audio -->
+    <section class="section" id="audioSection" style="display:none;">
+      <div class="section-card">
+        <div class="section-header">
+          <h2 class="section-title">Headphones &amp; Audio</h2>
+          <a href="products.html?category=Headphones" class="view-all-link">VIEW ALL</a>
+        </div>
+        <div class="product-grid" id="audioGrid"></div>
+      </div>
+    </section>
+
+    <!-- Recently Viewed Products -->
+    <section class="section" id="recentlyViewedSection" style="display:none;">
+      <div class="section-card">
+        <div class="section-header">
+          <h2 class="section-title">Recently Viewed</h2>
+          <a href="products.html" class="view-all-link">BROWSE ALL</a>
+        </div>
+        <div class="product-grid" id="recentlyViewedGrid"></div>
+      </div>
+    </section>
+
+    <!-- Popular Brands -->
+    <section class="section">
+      <div class="section-card">
+        <div class="section-header">
+          <h2 class="section-title">Top Electronics Brands</h2>
+          <a href="products.html" class="view-all-link">SHOP ALL</a>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.85rem;text-align:center;">
+          <a href="products.html?search=Apple" style="padding:1rem;border:1px solid var(--border);border-radius:8px;font-weight:800;color:var(--primary);background:#F8FAFC;">Apple</a>
+          <a href="products.html?search=Samsung" style="padding:1rem;border:1px solid var(--border);border-radius:8px;font-weight:800;color:var(--primary);background:#F8FAFC;">Samsung</a>
+          <a href="products.html?search=Sony" style="padding:1rem;border:1px solid var(--border);border-radius:8px;font-weight:800;color:var(--primary);background:#F8FAFC;">Sony</a>
+          <a href="products.html?search=Dell" style="padding:1rem;border:1px solid var(--border);border-radius:8px;font-weight:800;color:var(--primary);background:#F8FAFC;">Dell</a>
+          <a href="products.html?search=JBL" style="padding:1rem;border:1px solid var(--border);border-radius:8px;font-weight:800;color:var(--primary);background:#F8FAFC;">JBL</a>
+          <a href="products.html?search=OnePlus" style="padding:1rem;border:1px solid var(--border);border-radius:8px;font-weight:800;color:var(--primary);background:#F8FAFC;">OnePlus</a>
+          <a href="products.html?search=HP" style="padding:1rem;border:1px solid var(--border);border-radius:8px;font-weight:800;color:var(--primary);background:#F8FAFC;">HP</a>
+          <a href="products.html?search=Canon" style="padding:1rem;border:1px solid var(--border);border-radius:8px;font-weight:800;color:var(--primary);background:#F8FAFC;">Canon</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script type="module" src="js/navbar.js?v=20261221-7"></script>
+  <script type="module" src="js/home.js?v=20261221-motion1"></script>
+  <script defer src="js/motion.js?v=20261221-1"></script>
+</body>
+</html>

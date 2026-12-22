@@ -1,0 +1,389 @@
+import { auth, db } from "./firebase-config.js";
+import { getIdTokenResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { collection, getDocs, doc, getDoc, query, where, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+export function showToast(message, type = "info") {
+  let container = document.getElementById("toastContainer");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toastContainer";
+    container.className = "toast-container";
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3500);
+}
+
+function renderNavbar() {
+  const header = document.getElementById("siteHeader");
+  if (!header) return;
+
+  header.className = "navbar";
+  header.innerHTML = `
+    <div class="container">
+      <div class="navbar-top">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">&#9776;</button>
+        <a href="index.html" class="brand-logo">Electro<span>Mart</span></a>
+
+        <div class="search-wrapper">
+          <form class="search-form" id="navSearchForm">
+            <input type="text" id="navSearchInput" placeholder="Search laptops, smartphones, headphones..." autocomplete="off" />
+            <button type="submit">Search</button>
+          </form>
+          <div class="search-suggestions" id="searchSuggestions"></div>
+        </div>
+
+        <div class="nav-actions">
+          <div class="account-menu" id="notifMenu">
+            <button class="nav-icon-link" id="notifMenuBtn" type="button" title="Notifications" style="background:none;border:none;cursor:pointer;">
+              &#128276;
+              <span class="badge-count" id="notifBadge" style="display:none;">0</span>
+            </button>
+            <div class="account-dropdown" id="notifDropdown" style="width:300px;max-height:360px;overflow-y:auto;">
+              <div style="padding:0.75rem 1rem;font-weight:700;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                <span>Notifications</span>
+                <button type="button" id="markAllReadBtn" style="width:auto;padding:0;border:none;color:var(--primary);font-size:0.78rem;font-weight:600;cursor:pointer;">Mark read</button>
+              </div>
+              <div id="notifList" style="padding:0.65rem 1rem;font-size:0.85rem;color:var(--text-muted);">No notifications yet.</div>
+            </div>
+          </div>
+          <a href="cart.html" class="nav-icon-link" title="Cart">
+            &#128722; <span class="nav-label">Cart</span>
+            <span class="badge-count" id="cartBadge">0</span>
+          </a>
+          <div class="account-menu" id="accountMenu">
+            <button class="nav-icon-link" id="accountMenuBtn" type="button" style="background:none;border:none;cursor:pointer;">
+              &#128100; <span class="nav-label" id="navUserLabel">Account</span> &#9662;
+            </button>
+            <div class="account-dropdown" id="accountDropdown">
+              <a href="login.html">Login</a>
+              <a href="register.html">Register</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="navbar-bottom" id="navbarBottom">
+      <div class="container">
+        <nav class="nav-links">
+          <a href="index.html">Home</a>
+          <a href="products.html?category=Smartphones">Smartphones</a>
+          <a href="products.html?category=Laptops">Laptops</a>
+          <a href="products.html?category=Headphones">Headphones</a>
+          <a href="products.html?category=Smart%20Watches">Smart Watches</a>
+          <a href="products.html?category=Televisions">Televisions</a>
+          <a href="about.html">About Us</a>
+          <a href="contact.html">Contact</a>
+        </nav>
+      </div>
+    </div>
+  `;
+
+  const syncHeaderHeight = () => {
+    document.body.style.setProperty("--site-header-height", `${Math.ceil(header.getBoundingClientRect().height)}px`);
+  };
+  syncHeaderHeight();
+  if ("ResizeObserver" in window) new ResizeObserver(syncHeaderHeight).observe(header);
+  else window.addEventListener("resize", syncHeaderHeight);
+
+  const currentPage = window.location.pathname.split("/").pop() || "index.html";
+  const currentCategory = new URLSearchParams(window.location.search).get("category");
+  header.querySelectorAll(".nav-links a").forEach((link) => {
+    const target = new URL(link.href);
+    const targetPage = target.pathname.split("/").pop() || "index.html";
+    const targetCategory = target.searchParams.get("category");
+    const isCurrent =
+      targetPage === "index.html"
+        ? currentPage === "index.html" || currentPage === ""
+        : targetPage === currentPage && targetCategory === currentCategory;
+    if (isCurrent) {
+      link.classList.add("active");
+      link.setAttribute("aria-current", "page");
+    }
+  });
+
+  // Mobile menu toggle
+  const mobileBtn = document.getElementById("mobileMenuBtn");
+  const navBottom = document.getElementById("navbarBottom");
+  mobileBtn?.addEventListener("click", () => navBottom.classList.toggle("open"));
+
+  // Account & Notification dropdown toggles
+  const accountMenu = document.getElementById("accountMenu");
+  const accountBtn = document.getElementById("accountMenuBtn");
+  const notifMenu = document.getElementById("notifMenu");
+  const notifBtn = document.getElementById("notifMenuBtn");
+
+  accountBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    notifMenu?.classList.remove("open");
+    accountMenu.classList.toggle("open");
+  });
+  notifBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    accountMenu?.classList.remove("open");
+    notifMenu.classList.toggle("open");
+  });
+  document.addEventListener("click", () => {
+    accountMenu?.classList.remove("open");
+    notifMenu?.classList.remove("open");
+  });
+
+  // Search form submit
+  const searchForm = document.getElementById("navSearchForm");
+  const searchInput = document.getElementById("navSearchInput");
+  searchForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = searchInput.value.trim();
+    if (q) window.location.href = `products.html?search=${encodeURIComponent(q)}`;
+  });
+
+  // Live search suggestions
+  let cachedProducts = null;
+  const suggestionsBox = document.getElementById("searchSuggestions");
+  searchInput?.addEventListener("input", async () => {
+    const query = searchInput.value.trim().toLowerCase();
+    if (query.length < 2) {
+      suggestionsBox.classList.remove("active");
+      return;
+    }
+    try {
+      if (!cachedProducts) {
+        try {
+          const snap = await getDocs(collection(db, "products"));
+          cachedProducts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        } catch {
+          cachedProducts = [];
+        }
+      }
+      const matches = cachedProducts
+        .filter((p) => p.active !== false && p.name?.toLowerCase().includes(query))
+        .slice(0, 6);
+
+      if (matches.length === 0) {
+        suggestionsBox.classList.remove("active");
+        return;
+      }
+
+      suggestionsBox.innerHTML = matches
+        .map(
+          (p) => `
+        <div class="suggestion-item" onclick="window.location.href='product-details.html?id=${p.id}'">
+          <img src="${p.images?.[0] || "assets/images/placeholder.png"}" alt="${p.name}" />
+          <div>
+            <div style="font-weight:600;font-size:0.9rem;">${p.name}</div>
+            <div style="font-size:0.8rem;color:var(--secondary);">₹${(p.discountPrice || p.price || 0).toLocaleString("en-IN")}</div>
+          </div>
+        </div>`
+        )
+        .join("");
+      suggestionsBox.classList.add("active");
+    } catch {
+      suggestionsBox.classList.remove("active");
+    }
+  });
+}
+
+function renderFooter() {
+  const footer = document.getElementById("siteFooter");
+  if (!footer) return;
+
+  footer.className = "footer";
+  footer.innerHTML = `
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>ElectroMart</h4>
+          <p style="font-size:0.9rem;line-height:1.7;">Your trusted destination for genuine electronics, laptops, smartphones, and smart gadgets with fast delivery.</p>
+        </div>
+        <div>
+          <h4>Shop</h4>
+          <ul>
+            <li><a href="products.html?category=Smartphones">Smartphones</a></li>
+            <li><a href="products.html?category=Laptops">Laptops</a></li>
+            <li><a href="products.html?category=Headphones">Headphones</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Customer Service</h4>
+          <ul>
+            <li><a href="my-orders.html">My Orders</a></li>
+            <li><a href="track-order.html">Track Order</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="contact.html">Contact Us</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Account</h4>
+          <ul>
+            <li><a href="profile.html">My Profile</a></li>
+            <li><a href="cart.html">Shopping Cart</a></li>
+            <li><a href="admin/login.html">Admin Panel</a></li>
+            <li><a href="delivery/login.html">Delivery Portal</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        &copy; ${new Date().getFullYear()} ElectroMart. All rights reserved.
+      </div>
+    </div>
+  `;
+}
+
+export function updateNavbarUserDisplay(fullName, email) {
+  const label = document.getElementById("navUserLabel");
+  const nameEl = document.getElementById("dropdownUserName");
+  const emailEl = document.getElementById("dropdownUserEmail");
+  if (label && fullName) {
+    label.textContent = fullName.trim();
+    label.title = fullName;
+  }
+  if (nameEl && fullName) nameEl.textContent = fullName;
+  if (emailEl && email) emailEl.textContent = email;
+}
+
+function initAuthNavbar() {
+  let authChangeId = 0;
+  let unsubscribeNotifications = null;
+  let unsubscribeProfile = null;
+  onAuthStateChanged(auth, async (user) => {
+    const changeId = ++authChangeId;
+    unsubscribeNotifications?.();
+    unsubscribeProfile?.();
+    unsubscribeNotifications = null;
+    unsubscribeProfile = null;
+    const dropdown = document.getElementById("accountDropdown");
+    const label = document.getElementById("navUserLabel");
+    if (!dropdown || !label) return;
+
+    if (user) {
+      // Older builds stored admin and delivery sessions in the storefront app.
+      // Clear those sessions once so a panel login never appears as a customer.
+      try {
+        const token = await getIdTokenResult(user);
+        if (changeId !== authChangeId) return;
+        if (token.claims.admin === true || token.claims.delivery === true) {
+          await signOut(auth);
+          return;
+        }
+      } catch {
+        if (changeId !== authChangeId) return;
+        label.textContent = "Account";
+        label.title = "Account";
+        return;
+      }
+      const authName = user.displayName?.trim() || user.email?.split("@")[0] || "Account";
+      updateNavbarUserDisplay(authName, user.email || "");
+      dropdown.innerHTML = `
+        <div style="padding:0.75rem 1rem;background:#F8FAFC;border-bottom:1px solid var(--border);">
+          <div id="dropdownUserName" style="font-weight:700;font-size:0.92rem;color:var(--primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+          <div id="dropdownUserEmail" style="font-size:0.78rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+        </div>
+        <a href="profile.html">My Profile</a>
+        <a href="my-orders.html">My Orders</a>
+        <a href="cart.html">My Cart</a>
+        <button id="navLogoutBtn" type="button" style="color:var(--danger);font-weight:600;">Logout</button>
+      `;
+      updateNavbarUserDisplay(authName, user.email || "");
+      try {
+        unsubscribeProfile = onSnapshot(doc(db, "users", user.uid), (userSnap) => {
+          if (changeId !== authChangeId || !userSnap.exists()) return;
+          const profile = userSnap.data();
+          const emailMatches =
+            !profile.email ||
+            !user.email ||
+            profile.email.trim().toLowerCase() === user.email.trim().toLowerCase();
+          const displayName = emailMatches
+            ? profile.fullName?.trim() || profile.name?.trim() || authName
+            : authName;
+          updateNavbarUserDisplay(displayName, user.email || profile.email || "");
+        });
+      } catch {
+        // Keep the Firebase Auth name when the profile is unavailable.
+      }
+      document.getElementById("navLogoutBtn")?.addEventListener("click", async () => {
+        await signOut(auth);
+        showToast("Logged out successfully", "success");
+        window.location.href = "index.html";
+      });
+
+      // Update cart badge
+      try {
+        const cartSnap = await getDoc(doc(db, "carts", user.uid));
+        const cartItems = cartSnap.exists() ? cartSnap.data().items || [] : [];
+        const cartCount = cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0);
+        const cartBadge = document.getElementById("cartBadge");
+        if (cartBadge) cartBadge.textContent = cartCount;
+      } catch {
+        // Ignore badge fetch errors on unconfigured Firebase
+      }
+
+      // Live Order Notifications listener
+      try {
+        const notifQuery = query(collection(db, "notifications"), where("userId", "==", user.uid));
+        unsubscribeNotifications = onSnapshot(notifQuery, (snap) => {
+          if (changeId !== authChangeId) return;
+          const list = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+          const unread = list.filter((n) => !n.read);
+
+          const badge = document.getElementById("notifBadge");
+          if (badge) {
+            badge.textContent = unread.length;
+            badge.style.display = unread.length > 0 ? "flex" : "none";
+          }
+
+          const listEl = document.getElementById("notifList");
+          if (listEl) {
+            if (list.length === 0) {
+              listEl.innerHTML = `<div style="padding:0.5rem 0;color:var(--text-muted);">No notifications yet.</div>`;
+            } else {
+              listEl.innerHTML = list
+                .slice(0, 8)
+                .map(
+                  (n) => `
+                <a href="track-order.html?id=${n.orderId || ""}" style="padding:0.65rem 0.25rem;display:block;border-bottom:1px solid var(--border);background:${n.read ? "transparent" : "#EFF6FF"};">
+                  <div style="font-weight:700;font-size:0.84rem;color:var(--text);">${n.title || "Order Update"}</div>
+                  <div style="font-size:0.78rem;color:var(--text-muted);">${n.message || ""}</div>
+                </a>`
+                )
+                .join("");
+            }
+          }
+
+          document.getElementById("markAllReadBtn")?.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            for (const n of unread) {
+              await updateDoc(doc(db, "notifications", n.id), { read: true }).catch(() => {});
+            }
+          });
+        });
+      } catch {
+        // Ignore notification errors
+      }
+    } else {
+      label.textContent = "Account";
+      label.title = "Account";
+      dropdown.innerHTML = `
+        <a href="login.html">Login</a>
+        <a href="register.html">Register</a>
+      `;
+      const cartBadge = document.getElementById("cartBadge");
+      const notifBadge = document.getElementById("notifBadge");
+      if (cartBadge) cartBadge.textContent = "0";
+      if (notifBadge) {
+        notifBadge.textContent = "0";
+        notifBadge.style.display = "none";
+      }
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  renderNavbar();
+  renderFooter();
+  initAuthNavbar();
+});

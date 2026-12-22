@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Product Details — ElectroMart</title>
+  <link rel="stylesheet" href="css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/product.css" />
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main class="container">
+    <div id="productDetailsContainer">
+      <div class="skeleton" style="height:420px;margin:2rem 0;"></div>
+    </div>
+
+    <section style="background:#fff;padding:2rem;border-radius:12px;border:1px solid var(--border);margin-bottom:2.5rem;">
+      <h2 class="section-title" style="margin-bottom:1rem;">Customer Reviews</h2>
+      <div id="reviewsList" style="margin-bottom:1.5rem;"></div>
+
+      <form id="reviewForm" style="max-width:520px;display:flex;flex-direction:column;gap:0.85rem;">
+        <h3 style="font-size:1rem;">Write a Review</h3>
+        <select id="reviewRating" class="sort-select" style="width:160px;">
+          <option value="5">5 Stars (Excellent)</option>
+          <option value="4">4 Stars (Good)</option>
+          <option value="3">3 Stars (Average)</option>
+          <option value="2">2 Stars (Poor)</option>
+          <option value="1">1 Star (Terrible)</option>
+        </select>
+        <textarea id="reviewComment" rows="3" required placeholder="Share your experience..." style="padding:0.75rem;border:1px solid var(--border);border-radius:8px;"></textarea>
+        <button type="submit" class="btn btn-primary" style="width:fit-content;">Submit Review</button>
+      </form>
+    </section>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script type="module" src="js/navbar.js?v=20261221-7"></script>
+  <script type="module" src="js/product-details.js?v=20261221-motion1"></script>
+  <script defer src="js/motion.js?v=20261221-1"></script>
+</body>
+</html>

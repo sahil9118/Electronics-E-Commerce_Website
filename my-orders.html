@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Orders — ElectroMart</title>
+  <link rel="stylesheet" href="css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/tracking.css" />
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main class="container section" style="padding-top:1.5rem;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.15rem;">
+      <h1 class="section-title">My Orders</h1>
+      <input type="text" id="orderSearchInput" placeholder="Search by Order ID or product..." style="width:100%;max-width:320px;padding:0.6rem 0.85rem;border:1px solid var(--border);border-radius:4px;background:#fff;" />
+    </div>
+
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.25rem;" id="orderFilterTabs">
+      <button type="button" class="btn btn-primary" data-filter="all">All Orders</button>
+      <button type="button" class="btn btn-outline" data-filter="active">Active</button>
+      <button type="button" class="btn btn-outline" data-filter="delivered">Delivered</button>
+      <button type="button" class="btn btn-outline" data-filter="closed">Cancelled / Returns</button>
+    </div>
+
+    <div id="ordersList">
+      <div class="track-card"><p style="color:var(--text-muted);">Loading your orders...</p></div>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script type="module" src="js/navbar.js?v=20261221-7"></script>
+  <script type="module" src="js/orders.js"></script>
+  <script defer src="js/motion.js?v=20261221-1"></script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order Confirmed — ElectroMart</title>
+  <link rel="stylesheet" href="css/style.css?v=20261221-motion1" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <style>
+    .success-wrap {
+      max-width: 720px;
+      margin: 2rem auto 3rem;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 17px;
+      padding: 2.25rem;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+      text-align: center;
+    }
+    .success-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #DCFCE7;
+      color: #16A34A;
+      font-size: 2rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+    .success-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+      text-align: left;
+      margin: 1.5rem 0;
+      padding: 1rem;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.9rem;
+    }
+    .success-items {
+      text-align: left;
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .success-item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #F1F5F9;
+      font-size: 0.9rem;
+    }
+    @media (max-width: 600px) {
+      .success-wrap { padding: 1.4rem; }
+      .success-meta { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header id="siteHeader"></header>
+
+  <main class="container">
+    <div id="orderSuccessCard" class="success-wrap">
+      <p style="color:var(--text-muted);">Loading your order confirmation...</p>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script type="module" src="js/navbar.js?v=20261221-7"></script>
+  <script type="module">
+    import { auth, db } from "./js/firebase-config.js";
+    import { escapeHtml } from "./js/escape.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    const orderId = new URLSearchParams(window.location.search).get("id");
+    const card = document.getElementById("orderSuccessCard");
+    let stopOrderUpdates = null;
+
+    function renderOrder(o) {
+      const paymentComplete = o.paymentStatus === "Paid";
+      const est = o.estimatedDelivery
+        ? new Date(o.estimatedDelivery).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+        : "3–5 business days";
+
+      const itemsHtml = (o.items || [])
+        .map(
+          (i) => `
+          <div class="success-item-row">
+            <span>${escapeHtml(i.name)} &times; ${Number(i.quantity)}</span>
+            <strong>₹${(Number(i.price || 0) * Number(i.quantity || 1)).toLocaleString("en-IN")}</strong>
+          </div>`
+        )
+        .join("");
+
+      card.innerHTML = `
+        <div class="success-icon">✓</div>
+        <h1 style="font-size:1.65rem;color:#0F172A;margin-bottom:0.4rem;">${paymentComplete ? "Payment Complete" : "Order Placed Successfully!"}</h1>
+        <p style="color:var(--text-muted);font-size:0.95rem;">
+          ${paymentComplete ? "Your payment has been verified. Your order details are shown below." : "Your order is placed. Payment is due when your order is delivered."}
+        </p>
+
+        <div class="success-meta">
+          <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Order ID</span><strong>${escapeHtml(o.orderId)}</strong></div>
+          <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Total Amount</span><strong>₹${Number(o.totalAmount || 0).toLocaleString("en-IN")}</strong></div>
+          <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Payment Method</span><strong>${escapeHtml(o.paymentMethod || "-")}</strong></div>
+          <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Payment Status</span><strong style="color:${paymentComplete ? "#16A34A" : "#B45309"};">${paymentComplete ? "Payment Complete" : escapeHtml(o.paymentStatus || "Pending")}</strong></div>
+          <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Estimated Delivery</span><strong>${est}</strong></div>
+          <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Delivery Address</span><strong>${escapeHtml(o.address?.city)}, ${escapeHtml(o.address?.state)} - ${escapeHtml(o.address?.pincode)}</strong></div>
+        </div>
+
+        <div class="success-items">
+          <h3 style="font-size:1rem;color:#0F172A;margin-bottom:0.5rem;">Purchased Items</h3>
+          ${itemsHtml}
+        </div>
+
+        <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;">
+          <a href="track-order.html?id=${encodeURIComponent(o.orderId)}" class="btn btn-primary">Track Order</a>
+          <a href="index.html" class="btn btn-outline">Continue Shopping</a>
+        </div>
+      `;
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      stopOrderUpdates?.();
+      stopOrderUpdates = null;
+      if (!orderId) {
+        card.innerHTML = `<p style="color:var(--danger);">Missing order ID.</p><a href="index.html" class="btn btn-primary" style="margin-top:1rem;">Go Home</a>`;
+        return;
+      }
+      if (!user) {
+        card.innerHTML = `<p style="color:var(--danger);">Please <a href="login.html" style="color:var(--primary);font-weight:700;">login</a> to view your order.</p>`;
+        return;
+      }
+      stopOrderUpdates = onSnapshot(doc(db, "orders", orderId), (snap) => {
+        if (!snap.exists()) {
+          card.innerHTML = `<p style="color:var(--danger);">Order not found.</p>`;
+          return;
+        }
+        if (snap.data().userId !== user.uid) {
+          card.textContent = "This order belongs to a different account.";
+          return;
+        }
+        renderOrder(snap.data());
+      }, (err) => {
+        if (err?.code === "permission-denied") {
+          card.innerHTML = `
+            <p style="color:var(--danger);font-weight:700;margin-bottom:0.5rem;">This order belongs to a different account.</p>
+            <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1.1rem;">For privacy and security, you can only view orders placed with your signed-in account.</p>
+            <a href="my-orders.html" class="btn btn-primary">Go to My Orders</a>
+          `;
+        } else {
+          card.innerHTML = `<p style="color:var(--danger);">Unable to load order confirmation right now.</p>`;
+        }
+      });
+    });
+  </script>
+  <script defer src="js/motion.js?v=20261221-1"></script>
+</body>
+</html>
