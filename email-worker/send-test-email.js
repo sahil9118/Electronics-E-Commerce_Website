@@ -12,12 +12,14 @@ async function main() {
     senderEmail,
     senderName: process.env.SENDER_NAME || process.env.BREVO_SENDER_NAME
   });
+  const testTime = new Date().toISOString();
+  const subject = `ElectroMart test email ${testTime}`;
   const result = await service.send({
     to: recipient,
-    subject: 'ElectroMart transactional email test',
-    textContent: 'This is a test of ElectroMart order email delivery. No order was placed or changed.'
+    subject,
+    textContent: `This is a test of ElectroMart order email delivery sent at ${testTime}. No order was placed or changed.`
   });
-  console.log(`Brevo accepted the test email for ${recipient}. Message ID: ${result.messageId || 'not returned'}`);
+  console.log(`Brevo accepted "${subject}" for ${recipient}. Message ID: ${result.messageId || 'not returned'}`);
 }
 
 main().catch((error) => {
