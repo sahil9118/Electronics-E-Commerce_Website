@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Super Admin Sign In — ElectroMart</title>
+  <link rel="stylesheet" href="../css/super-admin.css" />
+</head>
+<body class="sa-login-page">
+  <main class="sa-login-card">
+    <div class="sa-mark">E</div>
+    <p class="sa-eyebrow">ELECTROMART CONTROL</p>
+    <h1>Super Admin</h1>
+    <p class="sa-muted">Sign in to manage the product catalog.</p>
+    <form id="loginForm">
+      <label>Email <input id="email" type="email" autocomplete="username" required /></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+      <p id="message" role="alert" class="sa-message" hidden></p>
+      <button class="sa-primary" type="submit" id="loginButton">Sign in</button>
+    </form>
+    <a class="sa-back" href="../index.html">← Back to storefront</a>
+  </main>
+  <script type="module">
+    import { currentUser, hasSuperAdminRole, login } from '../js/super-admin/auth.js';
+    const message = document.getElementById('message');
+    if (new URLSearchParams(location.search).has('denied')) {
+      message.textContent = 'Super Admin access is required.';
+      message.hidden = false;
+    }
+    const existing = await currentUser();
+    if (existing && await hasSuperAdminRole(existing).catch(() => false)) location.replace('index.html');
+    document.getElementById('loginForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = document.getElementById('loginButton');
+      button.disabled = true;
+      message.hidden = true;
+      try {
+        await login(document.getElementById('email').value.trim(), document.getElementById('password').value);
+        location.replace('index.html');
+      } catch (error) {
+        message.textContent = error.message || 'Sign in failed.';
+        message.hidden = false;
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

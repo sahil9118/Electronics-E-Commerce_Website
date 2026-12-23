@@ -3,10 +3,23 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import checkout from '../api/checkout.mjs';
+import superProducts from '../api/super-admin/products.mjs';
+import superProduct from '../api/super-admin/product.mjs';
+import superCategories from '../api/super-admin/categories.mjs';
+import superAudit from '../api/super-admin/audit.mjs';
+import superUpload from '../api/super-admin/upload.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.PORT || 5175);
-const publicFolders = new Set(['admin', 'delivery', 'js', 'css', 'images', 'assets']);
+const publicFolders = new Set(['admin', 'delivery', 'super-admin', 'js', 'css', 'images', 'assets']);
+const apiRoutes = {
+  '/api/checkout': checkout,
+  '/api/super-admin/products': superProducts,
+  '/api/super-admin/product': superProduct,
+  '/api/super-admin/categories': superCategories,
+  '/api/super-admin/audit': superAudit,
+  '/api/super-admin/upload': superUpload
+};
 const contentTypes = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -29,14 +42,15 @@ try {
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://127.0.0.1:${port}`);
-    if (url.pathname === '/api/checkout') {
+    if (apiRoutes[url.pathname]) {
       const chunks = [];
       let size = 0;
+      const maxBody = url.pathname === '/api/super-admin/upload' ? 3 * 1024 * 1024 : 65536;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 16384) {
+        if (size > maxBody) {
           res.writeHead(413, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'Checkout request is too large.' }));
+          res.end(JSON.stringify({ error: 'Request is too large.' }));
           return;
         }
         chunks.push(chunk);
@@ -46,7 +60,7 @@ createServer(async (req, res) => {
         headers: req.headers,
         ...(req.method === 'GET' || req.method === 'HEAD' ? {} : { body: Buffer.concat(chunks) })
       });
-      const response = await checkout.fetch(request);
+      const response = await apiRoutes[url.pathname].fetch(request);
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
       return;

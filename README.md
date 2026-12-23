@@ -10,6 +10,7 @@ A complete, dynamic Electronics E-Commerce platform built with **HTML5**, **CSS3
 - `js/` & `js/admin/` — Modular ES6+ JavaScript
 - `functions/` — Firebase Cloud Functions (Razorpay verification, automated emails)
 - `api/checkout.mjs` and `server/order-service.mjs` — Vercel server-side checkout for demo and Cash on Delivery orders when Firebase Functions are unavailable
+- `super-admin/`, `api/super-admin/`, and `server/super-admin-*.mjs` — isolated Super Admin catalog management; see [SUPER_ADMIN_SETUP.md](SUPER_ADMIN_SETUP.md)
 - `assets/` — Images, banners, product media, and icons
 - `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `firebase.json` — Firebase configuration
 

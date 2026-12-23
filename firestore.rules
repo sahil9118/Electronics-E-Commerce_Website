@@ -123,5 +123,13 @@ service cloud.firestore {
     match /emailJobs/{jobId} {
       allow read, write: if false;
     }
+
+    match /superAdminAudit/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /productSlugs/{slug} {
+      allow read, write: if false;
+    }
   }
 }

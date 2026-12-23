@@ -26,7 +26,7 @@ async function loadProductDetails() {
 
   try {
     const snap = await getDoc(doc(db, "products", productId));
-    if (snap.exists()) {
+    if (snap.exists() && snap.data().active !== false) {
       currentProduct = { id: snap.id, ...snap.data() };
     } else {
       container.innerHTML = `<p>Product not found.</p>`;
@@ -109,6 +109,14 @@ async function loadProductDetails() {
     onSnapshot(doc(db, "products", productId), (updated) => {
       if (!updated.exists()) return;
       currentProduct = { id: updated.id, ...updated.data() };
+      if (currentProduct.active === false) {
+        container.innerHTML = `<p>Product not found.</p>`;
+        return;
+      }
+      if (!container.querySelector('.details-grid')) {
+        window.location.reload();
+        return;
+      }
       const available = Number(currentProduct.stock ?? 0);
       const status = document.getElementById("productStockStatus");
       if (status) {

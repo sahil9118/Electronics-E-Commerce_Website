@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" class="sa-pending">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Super Admin — ElectroMart</title>
+  <link rel="stylesheet" href="../css/super-admin.css" />
+</head>
+<body>
+  <div class="sa-app">
+    <aside class="sa-sidebar">
+      <a href="index.html" class="sa-brand"><span class="sa-mark">E</span><span>ElectroMart<br><small>SUPER ADMIN</small></span></a>
+      <nav aria-label="Super Admin">
+        <a href="#overview">Overview</a><a href="#products">Products</a><a href="#audit">Audit log</a>
+      </nav>
+      <a href="../index.html" class="sa-store-link">View storefront ↗</a>
+    </aside>
+    <main class="sa-main">
+      <header class="sa-header"><div><p class="sa-eyebrow">CATALOG MANAGEMENT</p><h1>Super Admin Panel</h1></div><div class="sa-header-actions"><span id="actorEmail"></span><button id="logout" type="button" class="sa-secondary">Sign out</button></div></header>
+      <p id="notice" class="sa-message" role="status" hidden></p>
+      <section id="overview" class="sa-stats" aria-label="Product summary">
+        <div class="sa-stat"><span>Products</span><strong id="totalCount">—</strong></div>
+        <div class="sa-stat"><span>Active</span><strong id="activeCount">—</strong></div>
+        <div class="sa-stat"><span>Draft</span><strong id="draftCount">—</strong></div>
+        <div class="sa-stat"><span>Archived</span><strong id="archivedCount">—</strong></div>
+      </section>
+      <section id="products" class="sa-panel">
+        <div class="sa-section-head"><div><h2>Products</h2><p class="sa-muted">Edit details, control visibility, and manage stock.</p></div><button id="newProduct" type="button" class="sa-primary">+ Add product</button></div>
+        <div class="sa-filters"><input id="search" type="search" placeholder="Search title, SKU, or slug" aria-label="Search products" /><select id="categoryFilter" aria-label="Filter by category"><option value="">All categories</option></select><select id="statusFilter" aria-label="Filter by status"><option value="">All statuses</option><option value="active">Active</option><option value="draft">Draft</option><option value="archived">Archived</option></select></div>
+        <div class="sa-table-scroll"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead><tbody id="productRows"><tr><td colspan="6">Loading products…</td></tr></tbody></table></div>
+      </section>
+      <section id="editor" class="sa-panel" hidden>
+        <div class="sa-section-head"><div><h2 id="editorTitle">Add product</h2><p class="sa-muted">Changes to active products appear on the storefront automatically.</p></div><button id="closeEditor" type="button" class="sa-secondary">Close</button></div>
+        <form id="productForm" class="sa-form">
+          <div class="sa-form-grid"><label>Title<input name="name" required maxlength="180" /></label><label>Slug<input name="slug" required maxlength="100" pattern="[a-z0-9-]+" /></label><label>SKU<input name="sku" required maxlength="80" /></label><label>Category<input name="category" required maxlength="100" list="categoryOptions" id="categorySelect" /><datalist id="categoryOptions"></datalist></label><label>Brand<input name="brand" maxlength="100" /></label><label>Status<select name="status"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label><label>Selling price (₹)<input name="sellingPrice" type="number" min="0.01" step="0.01" required /></label><label>Compare-at price (₹)<input name="compareAtPrice" type="number" min="0" step="0.01" /></label><label>Stock quantity<input name="stock" type="number" min="0" step="1" required /></label></div>
+          <label>Description<textarea name="description" rows="5" maxlength="5000" required></textarea></label>
+          <label>Variants (optional; one per line as Name: Value)<textarea name="variants" rows="3" placeholder="Color: Blue&#10;Storage: 256GB"></textarea></label>
+          <div class="sa-image-box"><div><strong>Product images</strong><p class="sa-muted">JPG, PNG, or WebP. Up to 12 images, 3 MB each. Use arrows to reorder.</p></div><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple /><div id="imageList" class="sa-image-list"></div></div>
+          <div class="sa-form-actions"><button id="saveProduct" type="submit" class="sa-primary">Save product</button><button type="button" id="cancelEdit" class="sa-secondary">Cancel</button></div>
+        </form>
+      </section>
+      <section id="audit" class="sa-panel"><div class="sa-section-head"><div><h2>Audit log</h2><p class="sa-muted">Recent Super Admin product changes.</p></div><button id="refreshAudit" type="button" class="sa-secondary">Refresh</button></div><div class="sa-table-scroll"><table><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Product</th><th>ID</th></tr></thead><tbody id="auditRows"><tr><td colspan="5">Loading audit log…</td></tr></tbody></table></div></section>
+    </main>
+  </div>
+  <script type="module" src="../js/super-admin/panel.js"></script>
+</body>
+</html>
