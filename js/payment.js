@@ -46,6 +46,11 @@ function formatINR(num) {
   return `₹${Number(num || 0).toLocaleString("en-IN")}`;
 }
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function getCheckoutAttemptId(userId) {
   const key = `em_checkout_attempt_${userId}`;
   let attemptId = sessionStorage.getItem(key);
@@ -70,15 +75,31 @@ async function saveDemoOrder({
   txnRef,
   demoMeta = {}
 }) {
-  const callable = httpsCallable(functions, paymentMethod === "COD" ? "placeCodOrder" : "placeDemoOrder");
-  const result = await callable({
+  const payload = {
     addressId: address.id,
     couponCode: couponCode || "",
     expectedTotal: totals.total,
     idempotencyKey: getCheckoutAttemptId(user.uid),
     ...(paymentMethod === "COD" ? {} : { paymentMethod, paymentStatus, txnRef, demoMeta })
+  };
+  const response = await fetch('/api/checkout', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await user.getIdToken()}`
+    },
+    body: JSON.stringify({ ...payload, paymentMethod })
   });
-  return result.data.orderId;
+  if (response.status === 404 || !response.headers.get('content-type')?.includes('application/json')) {
+    // Keep Firebase Hosting deployments compatible when their callable backend is available.
+    const callable = httpsCallable(functions, paymentMethod === 'COD' ? 'placeCodOrder' : 'placeDemoOrder');
+    const result = await callable(payload);
+    return result.data.orderId;
+  }
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Could not save your order. Please retry.');
+  if (!result.orderId) throw new Error('Order confirmation was not returned. Please retry.');
+  return result.orderId;
 }
 
 const BANKS = ["SBI", "HDFC Bank", "ICICI Bank", "Axis Bank", "Kotak Mahindra Bank", "Bank of Baroda"];
@@ -388,11 +409,14 @@ function openDemoPaymentModal({ user, items, address, totals, couponCode, paymen
       }, 1300);
     } catch (err) {
       outcomeRunning = false;
+      const message = err?.code === 'functions/internal'
+        ? 'Order service is unavailable. Please try again later.'
+        : err?.message || 'Please check your connection and retry.';
       body.innerHTML = `
         <div class="demo-state-box">
           <div class="demo-state-icon error">!</div>
           <h3 style="color:#DC2626;">Could Not Save Order</h3>
-          <p style="font-size:0.86rem;color:#475569;margin:0.45rem 0 1.15rem;">${err?.message || "Please check your connection and retry."}</p>
+          <p style="font-size:0.86rem;color:#475569;margin:0.45rem 0 1.15rem;">${escapeHtml(message)}</p>
           <button type="button" id="demoRetrySaveBtn" class="btn btn-primary">Retry</button>
         </div>
       `;

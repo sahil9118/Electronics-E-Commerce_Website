@@ -1,0 +1,38 @@
+import admin from 'firebase-admin';
+import { createOrder, OrderError } from '../server/order-service.mjs';
+
+let database;
+function getDatabase() {
+  if (database) return database;
+  const credentials = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!credentials) throw new OrderError('Checkout is temporarily unavailable. Please try again later.', 503);
+  if (!admin.apps.length) {
+    admin.initializeApp({ credential: admin.credential.cert(JSON.parse(credentials)) });
+  }
+  database = admin.firestore();
+  return database;
+}
+
+export async function POST(request) {
+  try {
+    if (Number(request.headers.get('content-length') || 0) > 16384) {
+      return Response.json({ error: 'Checkout request is too large.' }, { status: 413 });
+    }
+    const match = /^Bearer (.+)$/.exec(request.headers.get('authorization') || '');
+    if (!match) return Response.json({ error: 'Please log in before placing an order.' }, { status: 401 });
+    const db = getDatabase();
+    const identity = await admin.auth().verifyIdToken(match[1], true);
+    const payload = await request.json();
+    const result = await createOrder(db, admin.firestore.FieldValue, identity, payload);
+    return Response.json(result, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    if (error instanceof OrderError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
+    if (error.code?.startsWith('auth/')) {
+      return Response.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
+    }
+    console.error('Checkout API failed:', error.code || error.name || 'unknown');
+    return Response.json({ error: 'Could not save your order. Please retry in a moment.' }, { status: 500 });
+  }
+}

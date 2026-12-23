@@ -9,5 +9,14 @@ A complete, dynamic Electronics E-Commerce platform built with **HTML5**, **CSS3
 - `css/` — Modular stylesheets
 - `js/` & `js/admin/` — Modular ES6+ JavaScript
 - `functions/` — Firebase Cloud Functions (Razorpay verification, automated emails)
+- `api/checkout.mjs` and `server/order-service.mjs` — Vercel server-side checkout for demo and Cash on Delivery orders when Firebase Functions are unavailable
 - `assets/` — Images, banners, product media, and icons
 - `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `firebase.json` — Firebase configuration
+
+## Vercel demo checkout
+
+The checkout page sends demo and Cash on Delivery orders to the same-origin `/api/checkout` endpoint. It verifies the customer's Firebase ID token, reads prices and stock from Firestore, and creates the order and stock deductions in one transaction. The saved checkout attempt prevents duplicate orders on retry. This route does not accept real payments.
+
+Set `FIREBASE_SERVICE_ACCOUNT_JSON` as a **private Production environment variable** in the correct Vercel project. Its value is the full Firebase service account JSON. Do not put the file or JSON in Git, browser code, or a public Vercel variable. Redeploy after adding it. The Firebase-hosted `web.app` site still requires the existing Firebase callable functions; it cannot serve Vercel's `/api/checkout` route.
+
+Run `node --test server/order-service.test.mjs` to check stock, retry, and address safeguards. Test a signed-in demo order on the deployed Vercel site and confirm the order, cart, and updated stock in Firestore before treating checkout as live.
