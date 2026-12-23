@@ -1,10 +1,14 @@
 const http = require('node:http');
+require('dotenv').config({ quiet: true });
 const admin = require('firebase-admin');
 const { eventsForOrder, jobId } = require('./order-emails');
 const { sendBrevoEmail } = require('./brevo');
 const { sendSmtpEmail } = require('./smtp');
 
-const required = ['BREVO_SENDER_EMAIL', 'EMAIL_START_AT', 'STORE_URL'];
+const senderEmail = process.env.SENDER_EMAIL || process.env.BREVO_SENDER_EMAIL;
+const senderName = process.env.SENDER_NAME || process.env.BREVO_SENDER_NAME;
+const required = ['EMAIL_START_AT', 'STORE_URL'];
+if (!senderEmail) required.push('SENDER_EMAIL');
 if (process.env.BREVO_SMTP_KEY) required.push('BREVO_SMTP_LOGIN');
 else required.push('BREVO_API_KEY');
 const missing = required.filter((key) => !process.env[key]);
@@ -12,8 +16,8 @@ if (missing.length) throw new Error(`Missing email worker settings: ${missing.jo
 const activationTime = Date.parse(process.env.EMAIL_START_AT);
 if (!Number.isFinite(activationTime)) throw new Error('EMAIL_START_AT must be an ISO timestamp');
 if (!/^https:\/\//i.test(process.env.STORE_URL)) throw new Error('STORE_URL must use HTTPS');
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(process.env.BREVO_SENDER_EMAIL)) {
-  throw new Error('BREVO_SENDER_EMAIL must be a valid, verified sender address');
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) {
+  throw new Error('SENDER_EMAIL must be a valid, verified sender address');
 }
 
 const credential = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
@@ -71,8 +75,8 @@ async function processJob(ref) {
       apiKey: process.env.BREVO_API_KEY,
       smtpKey: process.env.BREVO_SMTP_KEY,
       smtpLogin: process.env.BREVO_SMTP_LOGIN,
-      senderEmail: process.env.BREVO_SENDER_EMAIL,
-      senderName: process.env.BREVO_SENDER_NAME,
+      senderEmail,
+      senderName,
       storeUrl: process.env.STORE_URL
     };
     const sent = process.env.BREVO_SMTP_KEY

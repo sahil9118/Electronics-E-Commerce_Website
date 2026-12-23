@@ -10,9 +10,12 @@
   "scripts": {
     "start": "node worker.js",
     "start:local": "node --env-file=.env worker.js",
+    "test:email": "node send-test-email.js",
     "test": "node --test"
   },
   "dependencies": {
+    "@getbrevo/brevo": "^6.5.0",
+    "dotenv": "^18.0.10",
     "firebase-admin": "^12.5.0",
     "nodemailer": "^6.9.15"
   }
