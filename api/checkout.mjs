@@ -13,7 +13,7 @@ function getDatabase() {
   return database;
 }
 
-export async function POST(request) {
+async function placeOrder(request) {
   try {
     if (Number(request.headers.get('content-length') || 0) > 16384) {
       return Response.json({ error: 'Checkout request is too large.' }, { status: 413 });
@@ -36,3 +36,15 @@ export async function POST(request) {
     return Response.json({ error: 'Could not save your order. Please retry in a moment.' }, { status: 500 });
   }
 }
+
+export default {
+  fetch(request) {
+    if (request.method !== 'POST') {
+      return Response.json({ error: 'Method not allowed.' }, {
+        status: 405,
+        headers: { Allow: 'POST' }
+      });
+    }
+    return placeOrder(request);
+  }
+};
