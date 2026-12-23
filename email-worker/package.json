@@ -11,6 +11,7 @@
     "start": "node worker.js",
     "start:local": "node --env-file=.env worker.js",
     "test:email": "node send-test-email.js",
+    "email:status": "node check-email-status.js",
     "test": "node --test"
   },
   "dependencies": {
