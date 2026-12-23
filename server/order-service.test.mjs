@@ -75,3 +75,19 @@ test('rejects a delivery address owned by another account', async () => {
   await assert.rejects(() => createOrder(db, FieldValue, identity, payload),
     (error) => error instanceof OrderError && error.status === 403);
 });
+
+test('accepts every checkout payment option with the expected demo and COD status', async () => {
+  const methods = ['RAZORPAY', 'UPI', 'QR', 'CREDIT_CARD', 'DEBIT_CARD',
+    'NETBANKING', 'WALLET', 'EMI', 'COD'];
+  for (const method of methods) {
+    const { db, data, FieldValue } = fakeStore();
+    const result = await createOrder(db, FieldValue, identity, {
+      ...payload, paymentMethod: method
+    });
+    const order = data.get(`orders/${result.orderId}`);
+    assert.equal(order.paymentMethod, method);
+    assert.equal(order.isDemo, method !== 'COD');
+    assert.equal(order.paymentStatus, method === 'COD' ? 'Pending' : 'Paid');
+    assert.equal(data.get('products/phone').stock, 7);
+  }
+});

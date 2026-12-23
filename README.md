@@ -15,6 +15,10 @@ A complete, dynamic Electronics E-Commerce platform built with **HTML5**, **CSS3
 
 ## Vercel demo checkout
 
+For local checkout testing, keep the Firebase Admin service account for `electronics-ecommerce-c05da` in the ignored `serviceAccountKey.json` file, run `npm install` and `npm run dev`, then open `http://127.0.0.1:5175/index.html`. The local site uses the same live Firebase project, so a completed demo order changes live orders and stock. The development server serves only public storefront files and never serves the credential file.
+
+To send clearly marked test emails for demo orders, set `SEND_DEMO_EMAILS=true` in the ignored `email-worker/.env` and run the email worker with `npm run start:local` from `email-worker/`. The worker must remain running; this local setting does not configure a Vercel worker.
+
 The checkout page sends demo and Cash on Delivery orders to the same-origin `/api/checkout` endpoint. It verifies the customer's Firebase ID token, reads prices and stock from Firestore, and creates the order and stock deductions in one transaction. The saved checkout attempt prevents duplicate orders on retry. This route does not accept real payments.
 
 Set `FIREBASE_SERVICE_ACCOUNT_JSON` as a **private Production environment variable** in the correct Vercel project. Its value is the full Firebase service account JSON. Do not put the file or JSON in Git, browser code, or a public Vercel variable. Redeploy after adding it. The Firebase-hosted `web.app` site still requires the existing Firebase callable functions; it cannot serve Vercel's `/api/checkout` route.
