@@ -2,8 +2,11 @@ const http = require('node:http');
 const admin = require('firebase-admin');
 const { eventsForOrder, jobId } = require('./order-emails');
 const { sendBrevoEmail } = require('./brevo');
+const { sendSmtpEmail } = require('./smtp');
 
-const required = ['BREVO_API_KEY', 'BREVO_SENDER_EMAIL', 'EMAIL_START_AT', 'STORE_URL'];
+const required = ['BREVO_SENDER_EMAIL', 'EMAIL_START_AT', 'STORE_URL'];
+if (process.env.BREVO_SMTP_KEY) required.push('BREVO_SMTP_LOGIN');
+else required.push('BREVO_API_KEY');
 const missing = required.filter((key) => !process.env[key]);
 if (missing.length) throw new Error(`Missing email worker settings: ${missing.join(', ')}`);
 const activationTime = Date.parse(process.env.EMAIL_START_AT);
@@ -64,12 +67,17 @@ async function processJob(ref) {
     const orderSnap = await db.collection('orders').doc(job.orderId).get();
     if (!orderSnap.exists) throw new Error('Order no longer exists');
     const order = { id: orderSnap.id, ...orderSnap.data() };
-    const sent = await sendBrevoEmail({
+    const config = {
       apiKey: process.env.BREVO_API_KEY,
+      smtpKey: process.env.BREVO_SMTP_KEY,
+      smtpLogin: process.env.BREVO_SMTP_LOGIN,
       senderEmail: process.env.BREVO_SENDER_EMAIL,
       senderName: process.env.BREVO_SENDER_NAME,
       storeUrl: process.env.STORE_URL
-    }, job, order, ref.id);
+    };
+    const sent = process.env.BREVO_SMTP_KEY
+      ? await sendSmtpEmail(config, job, order, ref.id)
+      : await sendBrevoEmail(config, job, order, ref.id);
     await ref.update({
       state: 'sent', providerMessageId: sent.messageId || '',
       sentAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -78,16 +86,18 @@ async function processJob(ref) {
     });
     console.log(`Sent ${job.eventType} email for ${job.orderId}`);
   } catch (error) {
-    const permanent = (error.status >= 400 && error.status < 500 && error.status !== 429) || job.attempts >= 8;
+    const permanent = (error.status >= 400 && error.status < 500 && error.status !== 429)
+      || error.responseCode >= 500 || job.attempts >= 8;
     const delay = Math.min(3600000, 30000 * 2 ** Math.min(job.attempts - 1, 7));
     await ref.update({
       state: permanent ? 'failed' : 'retry',
       nextAttemptAt: permanent ? null : Date.now() + delay,
       leaseUntil: admin.firestore.FieldValue.delete(),
-      lastError: error.status ? `Email provider returned ${error.status}` : 'Email service unavailable',
+      lastError: error.status ? `Email provider returned ${error.status}`
+        : error.responseCode ? `SMTP provider returned ${error.responseCode}` : 'Email service unavailable',
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
-    console.error(`Email delivery ${permanent ? 'failed' : 'will retry'} for ${job.orderId}: ${error.status || 'network error'}`);
+    console.error(`Email delivery ${permanent ? 'failed' : 'will retry'} for ${job.orderId}: ${error.status || error.responseCode || 'network error'}`);
   }
 }
 
