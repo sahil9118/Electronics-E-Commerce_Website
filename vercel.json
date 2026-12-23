@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "daemons": {
+    "order_email_worker": {
+      "root": "email-worker/",
+      "entrypoint": "Dockerfile",
+      "instances": {},
+      "resources": {
+        "requests": {
+          "memory": "1Gi"
+        }
+      },
+      "livenessProbe": {
+        "httpGet": {
+          "port": 8080,
+          "path": "/health"
+        },
+        "initialDelaySeconds": 30,
+        "periodSeconds": 20
+      }
+    }
+  }
+}
