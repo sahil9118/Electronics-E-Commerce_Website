@@ -25,7 +25,7 @@ function renderNavbar() {
   header.innerHTML = `
     <div class="container">
       <div class="navbar-top">
-        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">&#9776;</button>
+        <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Open menu" aria-controls="navbarBottom" aria-expanded="false">&#9776;</button>
         <a href="index.html" class="brand-logo">Electro<span>Mart</span></a>
 
         <div class="search-wrapper">
@@ -55,7 +55,7 @@ function renderNavbar() {
             <span class="badge-count" id="cartBadge">0</span>
           </a>
           <div class="account-menu" id="accountMenu">
-            <button class="nav-icon-link" id="accountMenuBtn" type="button" style="background:none;border:none;cursor:pointer;">
+            <button class="nav-icon-link" id="accountMenuBtn" type="button" aria-label="Account menu" style="background:none;border:none;cursor:pointer;">
               &#128100; <span class="nav-label" id="navUserLabel">Account</span> &#9662;
             </button>
             <div class="account-dropdown" id="accountDropdown">
@@ -108,7 +108,22 @@ function renderNavbar() {
   // Mobile menu toggle
   const mobileBtn = document.getElementById("mobileMenuBtn");
   const navBottom = document.getElementById("navbarBottom");
-  mobileBtn?.addEventListener("click", () => navBottom.classList.toggle("open"));
+  const closeMobileMenu = () => {
+    navBottom?.classList.remove("open");
+    mobileBtn?.setAttribute("aria-expanded", "false");
+    mobileBtn?.setAttribute("aria-label", "Open menu");
+    if (mobileBtn) mobileBtn.textContent = "☰";
+  };
+  mobileBtn?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const isOpen = navBottom.classList.toggle("open");
+    mobileBtn.setAttribute("aria-expanded", String(isOpen));
+    mobileBtn.setAttribute("aria-label", isOpen ? "Close menu" : "Open menu");
+    mobileBtn.textContent = isOpen ? "×" : "☰";
+    accountMenu?.classList.remove("open");
+    notifMenu?.classList.remove("open");
+  });
+  navBottom?.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMobileMenu));
 
   // Account & Notification dropdown toggles
   const accountMenu = document.getElementById("accountMenu");
@@ -118,22 +133,42 @@ function renderNavbar() {
 
   accountBtn?.addEventListener("click", (e) => {
     e.stopPropagation();
+    closeMobileMenu();
     notifMenu?.classList.remove("open");
     accountMenu.classList.toggle("open");
   });
   notifBtn?.addEventListener("click", (e) => {
     e.stopPropagation();
+    closeMobileMenu();
     accountMenu?.classList.remove("open");
     notifMenu.classList.toggle("open");
   });
-  document.addEventListener("click", () => {
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("#navbarBottom, #mobileMenuBtn")) closeMobileMenu();
     accountMenu?.classList.remove("open");
     notifMenu?.classList.remove("open");
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeMobileMenu();
+      accountMenu?.classList.remove("open");
+      notifMenu?.classList.remove("open");
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 768) closeMobileMenu();
   });
 
   // Search form submit
   const searchForm = document.getElementById("navSearchForm");
   const searchInput = document.getElementById("navSearchInput");
+  const syncSearchPlaceholder = () => {
+    if (searchInput) searchInput.placeholder = window.innerWidth <= 768
+      ? "Search products..."
+      : "Search laptops, smartphones, headphones...";
+  };
+  syncSearchPlaceholder();
+  window.addEventListener("resize", syncSearchPlaceholder);
   searchForm?.addEventListener("submit", (e) => {
     e.preventDefault();
     const q = searchInput.value.trim();
@@ -234,12 +269,14 @@ function renderFooter() {
 
 export function updateNavbarUserDisplay(fullName, email) {
   const label = document.getElementById("navUserLabel");
+  const button = document.getElementById("accountMenuBtn");
   const nameEl = document.getElementById("dropdownUserName");
   const emailEl = document.getElementById("dropdownUserEmail");
   if (label && fullName) {
     label.textContent = fullName.trim();
     label.title = fullName;
   }
+  if (button && fullName) button.setAttribute("aria-label", `Account menu for ${fullName.trim()}`);
   if (nameEl && fullName) nameEl.textContent = fullName;
   if (emailEl && email) emailEl.textContent = email;
 }
@@ -367,6 +404,7 @@ function initAuthNavbar() {
     } else {
       label.textContent = "Account";
       label.title = "Account";
+      document.getElementById("accountMenuBtn")?.setAttribute("aria-label", "Account menu");
       dropdown.innerHTML = `
         <a href="login.html">Login</a>
         <a href="register.html">Register</a>
