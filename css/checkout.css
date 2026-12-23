@@ -418,15 +418,29 @@
 }
 
 @media (max-width: 600px) {
+  .checkout-page { padding: 1rem 0 1.5rem; }
+  .checkout-header-bar { align-items: flex-start; }
+  .checkout-layout { gap: 0.9rem; }
+  .checkout-layout > * { min-width: 0; }
   .payment-methods-grid {
     grid-template-columns: 1fr;
   }
   .checkout-card {
-    padding: 1.1rem;
+    min-width: 0;
+    padding: 1rem;
+    margin-bottom: 0.9rem;
   }
   .form-grid-2 {
     grid-template-columns: 1fr;
   }
+  .checkout-card input:not([type="radio"]) { min-width: 0; max-width: 100%; }
+  .payment-option { min-width: 0; }
+  .pay-info { min-width: 0; overflow-wrap: anywhere; }
+  .qr-payment-panel { padding: 0.85rem; }
+  .qr-box { width: min(228px, 100%); height: auto; aspect-ratio: 1; }
+  .chk-item-card { min-width: 0; }
+  .chk-item-title { overflow-wrap: anywhere; }
+  .chk-summary-row, .chk-summary-total { gap: 0.5rem; }
 }
 
 /* Complete Demo Payment Modal */

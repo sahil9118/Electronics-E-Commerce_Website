@@ -171,3 +171,20 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 600px) {
+  .products-layout { gap: 0.9rem; padding: 1rem 0 1.5rem; }
+  .products-layout > section { min-width: 0; }
+  .products-toolbar { padding: 0.75rem; gap: 0.6rem; }
+  .sort-select { max-width: 100%; }
+  .details-grid { min-width: 0; margin: 1rem 0; padding: 0.85rem; gap: 1.25rem; }
+  .details-grid > * { min-width: 0; }
+  .gallery-main { height: min(70vw, 300px); }
+  .gallery-main img { max-height: 90%; }
+  .gallery-thumbs img { flex: 0 0 58px; width: 58px; height: 58px; }
+  .specs-table { table-layout: fixed; }
+  .specs-table th, .specs-table td { padding: 0.55rem 0.45rem; overflow-wrap: anywhere; }
+  .details-grid .btn { max-width: 100%; }
+  #productDetailsContainer + section { padding: 1rem !important; }
+  #reviewComment { max-width: 100%; }
+}

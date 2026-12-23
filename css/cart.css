@@ -83,3 +83,17 @@
   }
   .cart-summary-box { position: static; }
 }
+
+@media (max-width: 600px) {
+  .cart-layout { gap: 0.9rem; padding: 1rem 0 1.5rem; }
+  .cart-items-box, .cart-summary-box { min-width: 0; padding: 1rem; }
+  .cart-item {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 0.45rem 0.75rem;
+    align-items: start;
+  }
+  .cart-item img { width: 72px; height: 72px; }
+  .cart-item > div:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+  .cart-item > div:last-child { grid-column: 2; justify-self: end; }
+}

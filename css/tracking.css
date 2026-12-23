@@ -234,6 +234,17 @@
   }
 }
 
+@media (max-width: 600px) {
+  .track-card { padding: 1rem; }
+  .track-info-grid { grid-template-columns: minmax(0, 1fr); padding: 0.8rem; }
+  .track-info-item, .track-item-row > * { min-width: 0; overflow-wrap: anywhere; }
+  .stepper-wrap { gap: 1rem 0.25rem; }
+  .step-node { padding-inline: 0; }
+  .step-label { font-size: 0.7rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .track-item-row { align-items: flex-start; }
+  .track-item-row img { flex: 0 0 56px; width: 56px; height: 56px; }
+}
+
 /* Print Invoice Mode */
 @media print {
   header, footer, .no-print {
