@@ -43,8 +43,6 @@
     import { auth } from "../js/firebase-config.js";
     import { adminLogin } from "../js/admin/admin-auth.js";
     import {
-      onAuthStateChanged,
-      getIdTokenResult,
       sendPasswordResetEmail
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
@@ -77,19 +75,6 @@
       };
       return map[err.code] || "Something went wrong. Please try again.";
     }
-
-    // Redirect if already logged in as admin
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) return;
-      try {
-        const token = await getIdTokenResult(user, true);
-        if (token.claims.admin === true || token.claims.role === "super_admin") {
-          window.location.href = "/admin/dashboard.html";
-        }
-      } catch {
-        // Ignore
-      }
-    });
 
     document.getElementById("togglePwdBtn").addEventListener("click", (e) => {
       const isHidden = pwdInput.type === "password";

@@ -40,7 +40,6 @@ export async function login(email, password) {
 
 export async function logout() {
   document.documentElement.style.visibility = 'hidden';
-  sessionStorage.clear();
   await signOut(auth);
   location.replace('/super-admin/login.html');
 }

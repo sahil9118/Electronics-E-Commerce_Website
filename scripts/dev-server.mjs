@@ -8,6 +8,9 @@ import superProduct from '../api/super-admin/product.mjs';
 import superCategories from '../api/super-admin/categories.mjs';
 import superAudit from '../api/super-admin/audit.mjs';
 import superUpload from '../api/super-admin/upload.mjs';
+import superAccounts from '../api/super-admin/accounts.mjs';
+import superEmailJobs from '../api/super-admin/email-jobs.mjs';
+import sendEmail from '../api/send-email.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.PORT || 5175);
@@ -18,7 +21,9 @@ const apiRoutes = {
   '/api/super-admin/product': superProduct,
   '/api/super-admin/categories': superCategories,
   '/api/super-admin/audit': superAudit,
-  '/api/super-admin/upload': superUpload
+  '/api/super-admin/upload': superUpload,
+  '/api/super-admin/accounts': superAccounts,
+  '/api/super-admin/email-jobs': superEmailJobs
 };
 const contentTypes = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -42,6 +47,25 @@ try {
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://127.0.0.1:${port}`);
+    if (url.pathname === '/api/send-email') {
+      let statusCode = 200;
+      const response = {
+        status(code) { statusCode = code; return this; },
+        json(data) { res.writeHead(statusCode, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); }
+      };
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 16000) { res.writeHead(413).end('Request too large'); return; }
+        chunks.push(chunk);
+      }
+      let body = {};
+      try { body = JSON.parse(Buffer.concat(chunks).toString() || '{}'); }
+      catch { res.writeHead(400).end('Invalid JSON'); return; }
+      await sendEmail({ method: req.method, headers: req.headers, body }, response);
+      return;
+    }
     if (apiRoutes[url.pathname]) {
       const chunks = [];
       let size = 0;

@@ -36,7 +36,7 @@
         <div class="sa-section-head">
           <div>
             <h2>Send Test Email</h2>
-            <p class="sa-muted">Sends a real email through the <code>sendTestEmail</code> Firebase Cloud Function (Brevo API). No terminal required once deployed.</p>
+            <p class="sa-muted">Sends a real test email through the protected server email service.</p>
           </div>
         </div>
         <form id="testEmailForm" class="sa-form" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;">
@@ -52,8 +52,9 @@
         <div class="sa-section-head">
           <div>
             <h2>Email Queue &amp; Delivery Status (<code>emailJobs</code>)</h2>
-            <p class="sa-muted">Live status of automated order emails. Click Retry on any failed job.</p>
+            <p class="sa-muted">Recent automated order emails. Click Retry on any failed job.</p>
           </div>
+          <button type="button" id="refreshJobs" class="sa-secondary">Refresh</button>
         </div>
         <div class="sa-table-scroll">
           <table>
@@ -81,11 +82,8 @@
   </div>
 
   <script type="module">
-    import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
-    import { collection, onSnapshot, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-    import { auth, db, requireRole, logout } from "../js/super-admin/auth.js";
+    import { auth, requireRole, logout } from "../js/super-admin/auth.js";
 
-    const functions = getFunctions(auth.app);
     const notice = document.getElementById("notice");
     const testResult = document.getElementById("testResult");
 
@@ -105,6 +103,34 @@
 
     let jobDocs = [];
     let logDocs = [];
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g,
+      (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+
+    async function emailJobsApi(method = "GET", body) {
+      const response = await fetch('/api/super-admin/email-jobs', {
+        method,
+        headers: { Authorization: `Bearer ${await auth.currentUser.getIdToken()}`,
+          ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Email service returned ${response.status}.`);
+      return result;
+    }
+
+    async function refreshJobs() {
+      try {
+        const result = await emailJobsApi();
+        jobDocs = result.jobs || [];
+        logDocs = result.logs || [];
+        renderJobs();
+        renderLogs();
+      } catch (error) {
+        document.getElementById('jobRows').innerHTML = '<tr><td colspan="7">Unable to load email jobs.</td></tr>';
+        document.getElementById('logRows').innerHTML = '<tr><td colspan="4">Unable to load email logs.</td></tr>';
+        showNotice(error.message || 'Unable to load email delivery status.', true);
+      }
+    }
 
     function renderStats() {
       const sentJobs = jobDocs.filter((j) => j.state === "sent");
@@ -128,13 +154,13 @@
       rows.innerHTML = jobDocs.length
         ? jobDocs.map((j) => `
           <tr>
-            <td><strong>${j.orderId || "—"}</strong></td>
-            <td>${j.eventType || "—"}</td>
-            <td>${j.to || "—"}</td>
-            <td><strong>${j.state || "—"}</strong></td>
-            <td>${j.attempts ?? 0}</td>
-            <td style="color:#dc2626;font-size:0.85rem;">${j.lastError || "—"}</td>
-            <td>${j.state === "failed" ? `<button type="button" class="sa-secondary" onclick="window.retryJob('${j.id}')">Retry</button>` : "—"}</td>
+            <td><strong>${escapeHtml(j.orderId || "—")}</strong></td>
+            <td>${escapeHtml(j.eventType || "—")}</td>
+            <td>${escapeHtml(j.to || "—")}</td>
+            <td><strong>${escapeHtml(j.state || "—")}</strong></td>
+            <td>${Number(j.attempts) || 0}</td>
+            <td style="color:#dc2626;font-size:0.85rem;">${escapeHtml(j.lastError || "—")}</td>
+            <td>${j.state === "failed" ? `<button type="button" class="sa-secondary" data-retry-id="${escapeHtml(j.id)}">Retry</button>` : "—"}</td>
           </tr>`).join("")
         : `<tr><td colspan="7">No emailJobs records found.</td></tr>`;
       renderStats();
@@ -145,28 +171,30 @@
       rows.innerHTML = logDocs.length
         ? logDocs.map((l) => `
           <tr>
-            <td><strong>${l.orderId || "—"}</strong></td>
-            <td>${l.status || "—"}</td>
-            <td>${l.sentTo || "—"}</td>
+            <td><strong>${escapeHtml(l.orderId || "—")}</strong></td>
+            <td>${escapeHtml(l.status || "—")}</td>
+            <td>${escapeHtml(l.sentTo || "—")}</td>
             <td>${fmtDate(l.sentAt)}</td>
           </tr>`).join("")
         : `<tr><td colspan="4">No Cloud Function emailLogs recorded yet.</td></tr>`;
       renderStats();
     }
 
-    window.retryJob = async (id) => {
+    async function retryJob(id) {
       try {
-        await updateDoc(doc(db, "emailJobs", id), {
-          state: "pending",
-          attempts: 0,
-          nextAttemptAt: null,
-          updatedAt: serverTimestamp()
-        });
+        await emailJobsApi('PATCH', { id });
         showNotice(`Email job ${id.slice(0, 8)} queued for retry.`);
+        await refreshJobs();
       } catch (err) {
         showNotice(err.message || "Failed to retry email job.", true);
       }
-    };
+    }
+
+    document.getElementById('jobRows').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-retry-id]');
+      if (button) retryJob(button.dataset.retryId);
+    });
+    document.getElementById('refreshJobs').addEventListener('click', refreshJobs);
 
     document.getElementById("testEmailForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -176,15 +204,21 @@
       btn.textContent = "Sending...";
       testResult.hidden = true;
       try {
-        const sendTestEmail = httpsCallable(functions, "sendTestEmail");
-        const res = await sendTestEmail({ to: recipient });
-        const msgId = res.data?.messageId || "not returned";
+        const response = await fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await auth.currentUser.getIdToken(true)}` },
+          body: JSON.stringify({ to: recipient, subject: `ElectroMart test email ${new Date().toISOString()}`,
+            textContent: 'This is a test of ElectroMart transactional email delivery. No order was placed or changed.' })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `Email service returned ${response.status}.`);
+        const msgId = result.messageId || "not returned";
         testResult.textContent = `Brevo accepted test email for ${recipient}. Message ID: ${msgId}`;
         testResult.style.color = "#166534";
         testResult.hidden = false;
         showNotice(`Test email accepted by Brevo for ${recipient}.`);
       } catch (err) {
-        testResult.textContent = `Failed: ${err.message || "Cloud Function sendTestEmail is not deployed yet or Brevo rejected the request."}`;
+        testResult.textContent = `Failed: ${err.message || "Email service is unavailable."}`;
         testResult.style.color = "#DC2626";
         testResult.hidden = false;
         showNotice(err.message || "Test email failed.", true);
@@ -201,14 +235,7 @@
       document.getElementById("actorEmail").textContent = user.email;
       document.getElementById("testRecipient").value = user.email;
       document.documentElement.style.visibility = "visible";
-      onSnapshot(collection(db, "emailJobs"), (snap) => {
-        jobDocs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderJobs();
-      }, () => { jobDocs = []; renderJobs(); });
-      onSnapshot(collection(db, "emailLogs"), (snap) => {
-        logDocs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderLogs();
-      }, () => { logDocs = []; renderLogs(); });
+      refreshJobs();
     }
   </script>
 </body>

@@ -26,14 +26,12 @@
     <a class="sa-back" href="../index.html">← Back to storefront</a>
   </main>
   <script type="module">
-    import { currentUser, hasSuperAdminRole, login } from '../js/super-admin/auth.js';
+    import { login } from '../js/super-admin/auth.js';
     const message = document.getElementById('message');
     if (new URLSearchParams(location.search).has('denied')) {
       message.textContent = 'Super Admin access is required.';
       message.hidden = false;
     }
-    const existing = await currentUser();
-    if (existing && await hasSuperAdminRole(existing).catch(() => false)) location.replace('index.html');
     const pwdInput = document.getElementById('password');
     document.getElementById('togglePwdBtn').addEventListener('click', (e) => {
       const hidden = pwdInput.type === 'password';

@@ -7,8 +7,10 @@ service firebase.storage {
 
     match /products/{productId}/{kind}/{fileName} {
       allow create: if request.auth != null
-        && (request.auth.token.get('admin', false) == true
-          || request.auth.token.get('role', '') == 'super_admin')
+        && (request.auth.token.get('role', '') == 'super_admin'
+          || (request.auth.token.get('admin', false) == true
+            && (!('permissions' in request.auth.token)
+              || request.auth.token.permissions.hasAny(['products']))))
         && (kind == 'front' || kind == 'gallery')
         && request.resource.size > 0
         && request.resource.size <= 5 * 1024 * 1024
@@ -18,7 +20,11 @@ service firebase.storage {
 
     match /banners/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+      allow write: if request.auth != null
+        && (request.auth.token.get('role', '') == 'super_admin'
+          || (request.auth.token.get('admin', false) == true
+            && (!('permissions' in request.auth.token)
+              || request.auth.token.permissions.hasAny(['products']))));
     }
 
     match /users/{userId}/{allPaths=**} {

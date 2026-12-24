@@ -1,4 +1,5 @@
-import { auth } from "../firebase-config.js";
+import { auth, db } from "../firebase-config.js";
+import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -15,10 +16,7 @@ import {
 export async function adminLogin(email, password) {
   await setPersistence(auth, browserSessionPersistence);
   const cred = await signInWithEmailAndPassword(auth, email, password);
-  const tokenResult = await getIdTokenResult(cred.user, true);
-
-  if (tokenResult.claims.admin !== true && tokenResult.claims.role !== "super_admin") {
-    await signOut(auth);
+  if (!(await hasAdminAccess(cred.user))) {
     const err = new Error("Admin or Super Admin access required.");
     err.code = "auth/not-admin";
     throw err;
@@ -27,12 +25,31 @@ export async function adminLogin(email, password) {
   return cred.user;
 }
 
+export async function hasAdminAccess(user) {
+  if (!user) return false;
+  const token = await getIdTokenResult(user, true);
+  if (token.claims.role === "super_admin") return true;
+  if (token.claims.admin !== true) return false;
+  const snap = await getDoc(doc(db, "admins", user.uid));
+  return !snap.exists() || snap.data().isActive !== false;
+}
+
+const adminPageArea = {
+  'products.html': 'products', 'add-product.html': 'products', 'edit-product.html': 'products',
+  'categories.html': 'products', 'inventory.html': 'inventory',
+  'orders.html': 'orders', 'order-details.html': 'orders', 'delivery-partners.html': 'orders',
+  'customers.html': 'customers', 'coupons.html': 'coupons', 'reviews.html': 'reviews',
+  'reports.html': 'reports', 'settings.html': 'settings'
+};
+const linkArea = { products: 'products', 'add-product': 'products', categories: 'products',
+  inventory: 'inventory', orders: 'orders', 'delivery-partners': 'orders', customers: 'customers',
+  coupons: 'coupons', reviews: 'reviews', reports: 'reports', settings: 'settings' };
+
 /**
  * Sign out admin and redirect to admin login.
  */
 export async function adminLogout() {
   document.documentElement.style.visibility = "hidden";
-  sessionStorage.clear();
   await signOut(auth);
   window.location.replace("/admin/login.html");
 }
@@ -91,7 +108,7 @@ export function renderAdminSidebar(active) {
       ${g.links
         .map(
           (l) =>
-            `<a href="${l.href}" class="admin-nav-link ${active === l.id ? "active" : ""}"><span>${l.icon}</span>${l.label}</a>`
+            `<a href="${l.href}" data-admin-area="${linkArea[l.id] || ''}" class="admin-nav-link ${active === l.id ? "active" : ""}"><span>${l.icon}</span>${l.label}</a>`
         )
         .join("")}`
       )
@@ -159,13 +176,33 @@ export function requireAdmin(onReady) {
     }
 
     try {
-      const tokenResult = await getIdTokenResult(user, true);
-      if (tokenResult.claims.admin !== true && tokenResult.claims.role !== "super_admin") {
+      if (!(await hasAdminAccess(user))) {
         window.location.replace("/admin/login.html?denied=1");
         return;
       }
 
       if (auth.currentUser !== user) return;
+      const claims = (await getIdTokenResult(user)).claims;
+      const permissions = Array.isArray(claims.permissions) && claims.role !== 'super_admin' ? claims.permissions : null;
+      const area = adminPageArea[window.location.pathname.split('/').at(-1)];
+      if (permissions && area && !permissions.includes(area)) {
+        window.location.replace('/admin/dashboard.html?denied=1');
+        return;
+      }
+      if (permissions) document.querySelectorAll('[data-admin-area]').forEach((link) => {
+        if (link.dataset.adminArea && !permissions.includes(link.dataset.adminArea)) link.hidden = true;
+      });
+      if (new URLSearchParams(window.location.search).has('denied')) {
+        const main = document.querySelector('.admin-main');
+        if (main && !document.getElementById('adminAccessNotice')) {
+          const notice = document.createElement('p');
+          notice.id = 'adminAccessNotice';
+          notice.textContent = 'You do not have permission to open that Admin page.';
+          notice.setAttribute('role', 'alert');
+          notice.style.cssText = 'padding:12px;border-radius:8px;background:#fef2f2;color:#b91c1c;';
+          main.prepend(notice);
+        }
+      }
       document.documentElement.style.removeProperty("visibility");
       if (!ready && onReady) onReady(user);
       ready = true;

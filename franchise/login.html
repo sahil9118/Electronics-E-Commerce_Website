@@ -14,15 +14,99 @@
     <p class="sa-muted">Sign in to manage your franchise orders, inventory, and sales.</p>
     <form id="loginForm">
       <label>Email <input id="email" type="email" autocomplete="username" required /></label>
-      <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+      <label>Password
+        <div style="position:relative;">
+          <input id="password" type="password" autocomplete="current-password" required style="padding-right:3.5rem;" />
+          <button type="button" id="togglePwdBtn" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#2563EB;font-size:0.8rem;font-weight:700;cursor:pointer;">Show</button>
+        </div>
+      </label>
       <p id="message" role="alert" class="sa-message" hidden></p>
       <button class="sa-primary" type="submit" id="loginButton">Sign in</button>
+    </form>
+
+    <div style="margin-top:1rem;text-align:center;">
+      <button type="button" id="toggleApplyBtn" style="background:none;border:none;color:#2563EB;font-weight:700;cursor:pointer;font-size:0.9rem;">New here? Register / Apply as Franchise</button>
+    </div>
+
+    <form id="applyForm" hidden style="margin-top:1rem;padding-top:1rem;border-top:1px solid #e2e8f0;">
+      <h2 style="font-size:1.05rem;margin:0 0 0.6rem;">Apply for Franchise Account</h2>
+      <label>Franchise Name <input id="aName" required placeholder="ElectroMart City Hub" /></label>
+      <label>Owner Name <input id="aOwner" required placeholder="Your Full Name" /></label>
+      <label>Email <input id="aEmail" type="email" required placeholder="partner@example.com" /></label>
+      <label>Mobile (10 digits) <input id="aMobile" required maxlength="10" placeholder="9876543210" /></label>
+      <label>Address <input id="aAddress" required placeholder="City, State, PIN" /></label>
+      <label>Password <input id="aPassword" type="password" required minlength="6" placeholder="Min 6 characters" /></label>
+      <p id="applyMessage" role="status" class="sa-message" hidden></p>
+      <button class="sa-primary" type="submit" id="applyBtn">Submit Application</button>
     </form>
     <a class="sa-back" href="../index.html">← Back to storefront</a>
   </main>
   <script type="module">
-    import { franchiseLogin } from "../js/franchise/auth.js";
+    import { createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { auth, db, franchiseLogin } from "../js/franchise/auth.js";
     const message = document.getElementById("message");
+    const pwdInput = document.getElementById("password");
+    const applyForm = document.getElementById("applyForm");
+    const applyMsg = document.getElementById("applyMessage");
+
+    document.getElementById("toggleApplyBtn").addEventListener("click", () => {
+      applyForm.hidden = !applyForm.hidden;
+    });
+
+    document.getElementById("togglePwdBtn").addEventListener("click", (e) => {
+      const hidden = pwdInput.type === "password";
+      pwdInput.type = hidden ? "text" : "password";
+      e.target.textContent = hidden ? "Hide" : "Show";
+    });
+
+    applyForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("applyBtn");
+      const mobile = document.getElementById("aMobile").value.trim();
+      applyMsg.hidden = true;
+      if (!/^\d{10}$/.test(mobile)) {
+        applyMsg.textContent = "Please enter a valid 10-digit mobile number.";
+        applyMsg.hidden = false;
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+      try {
+        const email = document.getElementById("aEmail").value.trim().toLowerCase();
+        const password = document.getElementById("aPassword").value;
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const uid = cred.user.uid;
+        const franchiseId = `FRN-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+        await setDoc(doc(db, "franchises", uid), {
+          uid,
+          franchiseId,
+          franchiseName: document.getElementById("aName").value.trim(),
+          ownerName: document.getElementById("aOwner").value.trim(),
+          email,
+          mobile,
+          address: document.getElementById("aAddress").value.trim(),
+          commissionPercent: 10,
+          status: "pending",
+          role: "franchise",
+          createdAt: serverTimestamp()
+        });
+        await signOut(auth);
+        applyMsg.style.background = "#F0FDF4";
+        applyMsg.style.color = "#166534";
+        applyMsg.textContent = `Application submitted! Your Franchise ID is ${franchiseId}. Wait for Super Admin approval before signing in.`;
+        applyMsg.hidden = false;
+        applyForm.reset();
+      } catch (err) {
+        applyMsg.style.background = "#FEF2F2";
+        applyMsg.style.color = "#DC2626";
+        applyMsg.textContent = err.code === "auth/email-already-in-use" ? "An account with this email already exists." : (err.message || "Application failed.");
+        applyMsg.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit Application";
+      }
+    });
     if (new URLSearchParams(window.location.search).has("denied")) {
       message.textContent = "Unauthorized. An active franchise account is required.";
       message.hidden = false;

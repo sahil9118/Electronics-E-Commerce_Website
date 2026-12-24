@@ -24,6 +24,14 @@
         <div class="sa-header-actions"><span id="actorEmail"></span><button id="logout" type="button" class="sa-secondary">Sign out</button></div>
       </header>
       <p id="notice" class="sa-message" role="status" hidden></p>
+      <div id="createdCard" class="sa-panel" style="border:1px solid #86efac;background:#f0fdf4;" hidden>
+        <h3 style="margin:0 0 0.4rem;color:#166534;">Franchise Account Created</h3>
+        <p style="margin:0 0 0.75rem;color:#14532d;font-size:0.92rem;">
+          <strong>Franchise ID:</strong> <span id="createdId">—</span> &nbsp;|&nbsp;
+          <strong>Login Email:</strong> <span id="createdEmail">—</span>
+        </p>
+        <a href="../franchise/login.html" class="sa-primary" style="display:inline-block;text-decoration:none;">Open Franchise Login →</a>
+      </div>
 
       <section class="sa-stats">
         <div class="sa-stat"><span>Total Franchises</span><strong id="totalF">0</strong></div>
@@ -40,7 +48,7 @@
             <label>Owner Name<input id="fOwner" required placeholder="Owner Full Name" /></label>
             <label>Email<input id="fEmail" type="email" required placeholder="pune@electromart.com" /></label>
             <label>Mobile Number<input id="fMobile" required maxlength="10" placeholder="9876543210" /></label>
-            <label>Login Password<input id="fPassword" type="password" required minlength="6" placeholder="Min 6 characters" /></label>
+            <label>Login Password<input id="fPassword" type="password" required minlength="12" placeholder="Min 12 characters" /></label>
             <label>Commission (%)<input id="fCommission" type="number" min="0" max="100" step="0.5" value="10" required /></label>
             <label>Status<select id="fStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select></label>
             <label>Address<input id="fAddress" required placeholder="Street, City, State, PIN" /></label>
@@ -62,13 +70,9 @@
   </div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { collection, onSnapshot, getDocs, doc, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-    import { auth, db, requireRole, logout } from "../js/super-admin/auth.js";
-
-    const secondaryApp = initializeApp(auth.app.options, "FranchiseCreator");
-    const secondaryAuth = getAuth(secondaryApp);
+    import { collection, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { db, api, requireRole, logout } from "../js/super-admin/auth.js";
+    import { escapeHtml } from "../js/escape.js";
     const notice = document.getElementById("notice");
     let allOrders = [];
     let currentActor = null;
@@ -79,18 +83,6 @@
       notice.style.color = isError ? "#DC2626" : "#166534";
       notice.hidden = false;
       setTimeout(() => (notice.hidden = true), 4500);
-    }
-
-    async function logActivity(action, targetId, detail) {
-      await addDoc(collection(db, "activityLogs"), {
-        actorUid: currentActor?.uid || "",
-        actorEmail: currentActor?.email || "",
-        actorRole: "super_admin",
-        action,
-        targetId,
-        detail,
-        createdAt: serverTimestamp()
-      }).catch(() => {});
     }
 
     function render(docs) {
@@ -107,15 +99,15 @@
             const fRev = fOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
             return `
               <tr>
-                <td><strong>${f.franchiseName}</strong>${f.franchiseId ? ` <small style="color:#2563eb;">(${f.franchiseId})</small>` : ""}<br><small>${f.address || ""}</small></td>
-                <td>${f.ownerName}<br><small>${f.email} • ${f.mobile || ""}</small></td>
+                <td><strong>${escapeHtml(f.franchiseName || "")}</strong>${f.franchiseId ? ` <small style="color:#2563eb;">(${escapeHtml(f.franchiseId)})</small>` : ""}<br><small>${escapeHtml(f.address || "")}</small></td>
+                <td>${escapeHtml(f.ownerName || "")}<br><small>${escapeHtml(f.email || "")} • ${escapeHtml(f.mobile || "")}</small></td>
                 <td>${f.commissionPercent ?? 0}%</td>
                 <td>${fOrders.length}</td>
                 <td>₹${fRev.toLocaleString("en-IN")}</td>
-                <td><strong>${f.status}</strong></td>
+                <td><strong>${escapeHtml(f.status || "")}</strong></td>
                 <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
                   <button type="button" class="sa-secondary" onclick="window.setFStatus('${f.id}','${f.status === "active" ? "suspended" : "active"}')">${f.status === "active" ? "Suspend" : "Activate"}</button>
-                  <button type="button" class="sa-secondary" onclick="window.deleteF('${f.id}')">Delete</button>
+                  <button type="button" class="sa-secondary" onclick="window.deleteF('${f.id}')">Archive</button>
                 </td>
               </tr>`;
           }).join("")
@@ -123,16 +115,20 @@
     }
 
     window.setFStatus = async (id, status) => {
-      await updateDoc(doc(db, "franchises", id), { status, updatedAt: serverTimestamp() });
-      await logActivity("franchise_status_change", id, `Status set to ${status}`);
-      showNotice(`Franchise status updated to ${status}.`);
+      try {
+        await api('accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'franchise', uid: id, status }) });
+        showNotice(`Franchise status updated to ${status}.`);
+      } catch (error) { showNotice(error.message, true); }
     };
 
     window.deleteF = async (id) => {
-      if (!confirm("Delete this franchise record? They will lose portal access.")) return;
-      await deleteDoc(doc(db, "franchises", id));
-      await logActivity("franchise_deleted", id, "Franchise removed");
-      showNotice("Franchise deleted.");
+      if (!confirm("Archive this franchise and disable its login?")) return;
+      try {
+        await api('accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'franchise', uid: id, status: 'archived' }) });
+        showNotice("Franchise archived and login disabled.");
+      } catch (error) { showNotice(error.message, true); }
     };
 
     document.getElementById("franchiseForm").addEventListener("submit", async (e) => {
@@ -146,28 +142,21 @@
           throw new Error("Please enter a valid 10-digit mobile number.");
         }
         const password = document.getElementById("fPassword").value;
-        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
-        const uid = cred.user.uid;
-        await signOut(secondaryAuth);
-
-        const franchiseId = `FRN-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-        const data = {
-          uid,
-          franchiseId,
+        const result = await api('accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          kind: 'franchise', password,
           franchiseName: document.getElementById("fName").value.trim(),
           ownerName: document.getElementById("fOwner").value.trim(),
           email,
           mobile,
           address: document.getElementById("fAddress").value.trim(),
           commissionPercent: Number(document.getElementById("fCommission").value || 0),
-          status: document.getElementById("fStatus").value,
-          role: "franchise",
-          createdAt: serverTimestamp()
-        };
-        await setDoc(doc(db, "franchises", uid), data);
-        await logActivity("franchise_created", uid, `Created franchise ${data.franchiseName} (${franchiseId})`);
+          status: document.getElementById("fStatus").value
+        }) });
+        document.getElementById("createdId").textContent = result.franchiseId || "—";
+        document.getElementById("createdEmail").textContent = document.getElementById("fEmail").value.trim().toLowerCase();
+        document.getElementById("createdCard").hidden = false;
         e.target.reset();
-        showNotice(`Franchise "${data.franchiseName}" (${franchiseId}) created! Login at /franchise/login.html.`);
+        showNotice(`Franchise account ${result.franchiseId} created. Login at /franchise/login.html.`);
       } catch (err) {
         showNotice(err.message || "Failed to create franchise.", true);
       } finally {

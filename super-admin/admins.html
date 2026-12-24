@@ -31,7 +31,7 @@
           <div class="sa-form-grid">
             <label>Full Name<input id="aName" required placeholder="Admin Name" /></label>
             <label>Email<input id="aEmail" type="email" required placeholder="storeadmin@electromart.com" /></label>
-            <label>Password<input id="aPassword" type="password" required minlength="6" placeholder="Min 6 characters" /></label>
+            <label>Password<input id="aPassword" type="password" required minlength="12" placeholder="Min 12 characters" /></label>
             <label>Status<select id="aStatus"><option value="true">Active</option><option value="false">Suspended</option></select></label>
           </div>
           <div style="display:flex;gap:1rem;flex-wrap:wrap;margin:0.75rem 0;">
@@ -60,13 +60,9 @@
   </div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-    import { auth, db, requireRole, logout } from "../js/super-admin/auth.js";
-
-    const secondaryApp = initializeApp(auth.app.options, "AdminCreator");
-    const secondaryAuth = getAuth(secondaryApp);
+    import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { db, api, requireRole, logout } from "../js/super-admin/auth.js";
+    import { escapeHtml } from "../js/escape.js";
     const notice = document.getElementById("notice");
     let currentActor = null;
 
@@ -78,46 +74,38 @@
       setTimeout(() => (notice.hidden = true), 4500);
     }
 
-    async function logActivity(action, targetId, detail) {
-      await addDoc(collection(db, "activityLogs"), {
-        actorUid: currentActor?.uid || "",
-        actorEmail: currentActor?.email || "",
-        actorRole: "super_admin",
-        action,
-        targetId,
-        detail,
-        createdAt: serverTimestamp()
-      }).catch(() => {});
-    }
-
     function render(docs) {
       const items = docs.map((d) => ({ id: d.id, ...d.data() }));
       document.getElementById("adminRows").innerHTML = items.length
         ? items.map((a) => `
           <tr>
-            <td><strong>${a.name || "-"}</strong></td>
-            <td>${a.email || "-"}</td>
-            <td>${Array.isArray(a.permissions) ? a.permissions.join(", ") : "Standard"}</td>
+            <td><strong>${escapeHtml(a.name || "-")}</strong></td>
+            <td>${escapeHtml(a.email || "-")}</td>
+            <td>${escapeHtml(Array.isArray(a.permissions) ? a.permissions.join(", ") : "Standard")}</td>
             <td><strong>${a.isActive === false ? "Suspended" : "Active"}</strong></td>
             <td style="display:flex;gap:0.4rem;">
               <button type="button" class="sa-secondary" onclick="window.toggleAdmin('${a.id}', ${a.isActive === false})">${a.isActive === false ? "Activate" : "Suspend"}</button>
-              <button type="button" class="sa-secondary" onclick="window.deleteAdmin('${a.id}')">Remove</button>
+              <button type="button" class="sa-secondary" onclick="window.deleteAdmin('${a.id}')">Archive</button>
             </td>
           </tr>`).join("")
         : `<tr><td colspan="5">No admin records found in Firestore.</td></tr>`;
     }
 
     window.toggleAdmin = async (id, nextActive) => {
-      await updateDoc(doc(db, "admins", id), { isActive: nextActive, updatedAt: serverTimestamp() });
-      await logActivity("admin_status_change", id, `isActive set to ${nextActive}`);
-      showNotice(`Admin ${nextActive ? "activated" : "suspended"}.`);
+      try {
+        await api('accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'admin', uid: id, status: nextActive ? 'active' : 'suspended' }) });
+        showNotice(`Admin ${nextActive ? "activated" : "suspended"}.`);
+      } catch (error) { showNotice(error.message, true); }
     };
 
     window.deleteAdmin = async (id) => {
-      if (!confirm("Remove this admin record?")) return;
-      await deleteDoc(doc(db, "admins", id));
-      await logActivity("admin_removed", id, "Admin record removed");
-      showNotice("Admin removed.");
+      if (!confirm("Archive this Admin and disable their login?")) return;
+      try {
+        await api('accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'admin', uid: id, status: 'archived' }) });
+        showNotice("Admin archived and login disabled.");
+      } catch (error) { showNotice(error.message, true); }
     };
 
     document.getElementById("adminForm").addEventListener("submit", async (e) => {
@@ -128,22 +116,15 @@
         const email = document.getElementById("aEmail").value.trim().toLowerCase();
         const password = document.getElementById("aPassword").value;
         const permissions = [...document.querySelectorAll(".perm-cb:checked")].map((cb) => cb.value);
-        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
-        const uid = cred.user.uid;
-        await signOut(secondaryAuth);
-
-        await setDoc(doc(db, "admins", uid), {
-          uid,
+        await api('accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          kind: 'admin', password,
           name: document.getElementById("aName").value.trim(),
           email,
-          role: "admin",
           isActive: document.getElementById("aStatus").value === "true",
-          permissions,
-          createdAt: serverTimestamp()
-        });
-        await logActivity("admin_created", uid, `Created admin ${email}`);
+          permissions
+        }) });
         e.target.reset();
-        showNotice(`Admin "${email}" created! Grant the Firebase Auth admin claim via scripts/setAdmin.js if needed for write rules.`);
+        showNotice(`Admin "${email}" created with the correct Firebase role.`);
       } catch (err) {
         showNotice(err.message || "Failed to create admin.", true);
       } finally {

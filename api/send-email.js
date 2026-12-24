@@ -1,52 +1,37 @@
-export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed. Use POST.' });
+// Vercel Node handler. Only an authenticated Super Admin may send a test message.
+module.exports = async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+  try {
+    const { requireSuperAdmin } = await import('../server/super-admin-core.mjs');
+    await requireSuperAdmin(new Request('http://localhost/api/send-email', { headers: req.headers }));
+  } catch (error) {
+    const status = error.status === 403 ? 403 : error.status === 503 ? 503 : 401;
+    return res.status(status).json({ error: status === 503 ? 'Admin service is not configured.' :
+      status === 403 ? 'Super Admin access required.' : 'Sign in to continue.' });
   }
 
   const apiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.SENDER_EMAIL || process.env.BREVO_SENDER_EMAIL;
-  const senderName = process.env.SENDER_NAME || 'ElectroMart Orders';
-
-  if (!apiKey || !senderEmail) {
-    return res.status(500).json({
-      error: 'Missing BREVO_API_KEY or SENDER_EMAIL in Vercel Environment Variables.'
-    });
+  if (!apiKey || !senderEmail) return res.status(503).json({ error: 'Email service is not configured.' });
+  const { to, subject, textContent } = req.body || {};
+  if (typeof to !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || to.length > 254 ||
+      typeof subject !== 'string' || !subject.trim() || subject.length > 200 ||
+      typeof textContent !== 'string' || !textContent.trim() || textContent.length > 10000) {
+    return res.status(400).json({ error: 'Provide a valid recipient, subject, and plain-text message.' });
   }
-
-  const { to, toName, subject, htmlContent, textContent } = req.body || {};
-  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
-    return res.status(400).json({ error: 'A valid recipient email (to) is required.' });
-  }
-  if (!subject || (!htmlContent && !textContent)) {
-    return res.status(400).json({ error: 'subject and htmlContent or textContent are required.' });
-  }
-
   try {
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'api-key': apiKey,
-        'content-type': 'application/json'
-      },
+      headers: { accept: 'application/json', 'api-key': apiKey, 'content-type': 'application/json' },
       body: JSON.stringify({
-        sender: { name: senderName, email: senderEmail },
-        to: [{ email: to, ...(toName ? { name: toName } : {}) }],
-        subject,
-        ...(htmlContent ? { htmlContent } : {}),
-        ...(textContent ? { textContent } : {})
+        sender: { name: process.env.SENDER_NAME || 'ElectroMart Orders', email: senderEmail },
+        to: [{ email: to }], subject: subject.trim(), textContent: textContent.trim()
       })
     });
-
+    if (!response.ok) return res.status(502).json({ error: `Email provider rejected the message (${response.status}).` });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      return res.status(response.status).json({
-        error: data.message || `Brevo API returned HTTP ${response.status}`
-      });
-    }
-
     return res.status(200).json({ success: true, messageId: data.messageId || '' });
-  } catch (err) {
-    return res.status(500).json({ error: err.message || 'Failed to send email via Brevo.' });
+  } catch {
+    return res.status(502).json({ error: 'Email service is temporarily unavailable.' });
   }
-}
+};

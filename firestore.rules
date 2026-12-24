@@ -10,8 +10,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (request.auth.token.get('admin', false) == true
-        || request.auth.token.get('role', '') == 'super_admin');
+      return isSuperAdmin() || (isSignedIn() && request.auth.token.get('admin', false) == true
+        && (!exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          || get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('isActive', true) == true));
     }
 
     function isFranchise() {
@@ -22,13 +23,18 @@ service cloud.firestore {
     }
 
     function isCatalogAdmin() {
-      return isAdmin();
+      return isAdminArea('products');
+    }
+
+    function isAdminArea(area) {
+      return isAdmin() && (isSuperAdmin() || !('permissions' in request.auth.token)
+        || request.auth.token.permissions.hasAny([area]));
     }
 
     function isDelivery() {
       return isSignedIn() && (
         request.auth.token.delivery == true ||
-        request.auth.token.admin == true ||
+        isAdminArea('orders') ||
         (exists(/databases/$(database)/documents/deliveryPartners/$(request.auth.uid))
           && get(/databases/$(database)/documents/deliveryPartners/$(request.auth.uid)).data.active == true)
       );
@@ -39,20 +45,20 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
+      allow read: if isOwner(userId) || isAdminArea('customers');
       allow create: if isOwner(userId)
                     && (!('role' in request.resource.data) || request.resource.data.role == 'customer')
                     && !('admin' in request.resource.data);
-      allow update: if isAdmin() || (
+      allow update: if isAdminArea('customers') || (
                     isOwner(userId)
                     && request.resource.data.role == resource.data.role
                     && !('admin' in request.resource.data)
                   );
-      allow delete: if isOwner(userId) || isAdmin();
+      allow delete: if isOwner(userId) || isAdminArea('customers');
     }
 
     match /admins/{adminId} {
-      allow read: if isOwner(adminId) || isSuperAdmin() || isAdmin();
+      allow read: if isOwner(adminId) || isSuperAdmin();
       allow write: if isSuperAdmin();
     }
 
@@ -63,24 +69,26 @@ service cloud.firestore {
 
     match /activityLogs/{logId} {
       allow read: if isSuperAdmin();
-      allow create: if isSignedIn();
+      allow create: if isSuperAdmin();
       allow update, delete: if false;
     }
 
     match /products/{productId} {
       allow read: if true;
-      allow create, update: if isCatalogAdmin();
+      allow create: if isCatalogAdmin();
+      allow update: if isCatalogAdmin() || (isAdminArea('inventory')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
       allow delete: if false;
     }
 
     match /categories/{categoryId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdminArea('products');
     }
 
     match /brands/{brandId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdminArea('products');
     }
 
     match /carts/{userId} {
@@ -88,17 +96,17 @@ service cloud.firestore {
     }
 
     match /addresses/{addressId} {
-      allow read, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdminArea('customers'));
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid || isAdminArea('customers'));
     }
 
     match /orders/{orderId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin() || isDelivery()
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdminArea('orders') || isDelivery()
         || (isFranchise() && resource.data.franchiseId == request.auth.uid));
       // Orders are created by Cloud Functions after trusted price and stock checks.
       allow create: if false;
-      allow update: if (isAdmin()
+      allow update: if (isAdminArea('orders')
         && !(request.resource.data.status == 'Cancelled' && resource.data.status != 'Cancelled')) || (
         isDelivery()
         && resource.data.status == 'Shipped'
@@ -118,35 +126,35 @@ service cloud.firestore {
     }
 
     match /deliveryOtps/{orderId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdminArea('orders'));
       allow write: if false;
     }
 
     match /deliveryPartners/{partnerId} {
-      allow read: if isAdmin() || isDelivery();
-      allow write: if isAdmin();
+      allow read: if isAdminArea('orders') || isDelivery();
+      allow write: if isAdminArea('orders');
     }
 
     match /reviews/{reviewId} {
       allow read: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdminArea('reviews') || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
 
     match /coupons/{couponId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isAdminArea('coupons');
     }
 
     match /notifications/{notificationId} {
-      allow read, update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAdmin() || isDelivery() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow delete: if isAdmin();
+      allow read, update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdminArea('orders'));
+      allow create: if isAdminArea('orders') || isDelivery() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+      allow delete: if isAdminArea('orders');
     }
 
     match /settings/{settingId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdminArea('settings');
     }
 
     match /emailJobs/{jobId} {
