@@ -95,9 +95,25 @@
     }
     .dash-bottom-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
       gap: 1.25rem;
       align-items: start;
+    }
+    .recent-orders-table th,
+    .recent-orders-table td {
+      padding: 0.72rem 0.7rem;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    .recent-orders-table td:first-child {
+      max-width: 170px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .recent-orders-table .btn {
+      padding: 0.36rem 0.72rem;
+      font-size: 0.8rem;
+      white-space: nowrap;
     }
     .chart-tab-btn {
       padding: 0.32rem 0.7rem;
@@ -115,7 +131,7 @@
       color: #fff;
       border-color: #2563EB;
     }
-    @media (max-width: 1024px) {
+    @media (max-width: 1200px) {
       .dash-charts-grid,
       .dash-bottom-grid {
         grid-template-columns: minmax(0, 1fr);
@@ -155,6 +171,7 @@
       <div class="dash-quick-actions">
         <a href="add-product.html" class="btn btn-primary">+ Add Product</a>
         <a href="delivery-partners.html" class="btn btn-accent" style="background:#0F172A;">+ Add Rider</a>
+        <a href="../super-admin/franchises.html" class="btn btn-outline">🏢 Franchises</a>
         <a href="orders.html" class="btn btn-outline">Manage Orders</a>
         <a href="inventory.html" class="btn btn-outline">Low Stock Alerts</a>
         <a href="reports.html" class="btn btn-outline">Sales Reports</a>
@@ -230,7 +247,7 @@
               <a href="orders.html" style="font-size:0.82rem;color:#2563EB;font-weight:700;">View All &rarr;</a>
             </div>
             <div style="overflow-x:auto;">
-              <table class="admin-table">
+              <table class="admin-table recent-orders-table">
                 <thead>
                   <tr>
                     <th>Order ID</th>

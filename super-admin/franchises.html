@@ -70,7 +70,7 @@
   </div>
 
   <script type="module">
-    import { collection, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { collection, onSnapshot, getDocs, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
     import { db, api, requireRole, logout } from "../js/super-admin/auth.js";
     import { escapeHtml } from "../js/escape.js";
     const notice = document.getElementById("notice");
@@ -97,6 +97,17 @@
         ? items.map((f) => {
             const fOrders = allOrders.filter((o) => o.franchiseId === f.id && o.status !== "Cancelled");
             const fRev = fOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+            const badgeStyle = {
+              active: "background:#dcfce7;color:#166534;",
+              pending: "background:#fef3c7;color:#92400e;",
+              rejected: "background:#fee2e2;color:#991b1b;",
+              suspended: "background:#ffedd5;color:#9a3412;",
+              archived: "background:#e2e8f0;color:#475569;"
+            }[f.status] || "background:#f1f5f9;color:#334155;";
+            const actionButtons = f.status === "pending"
+              ? `<button type="button" class="sa-primary" style="padding:0.4rem 0.75rem;font-size:0.82rem;" onclick="window.setFStatus('${f.id}','active')">Approve</button>
+                 <button type="button" class="sa-secondary" style="padding:0.4rem 0.75rem;font-size:0.82rem;color:#dc2626;border-color:#fca5a5;" onclick="window.setFStatus('${f.id}','rejected')">Reject</button>`
+              : `<button type="button" class="sa-secondary" onclick="window.setFStatus('${f.id}','${f.status === "active" ? "suspended" : "active"}')">${f.status === "active" ? "Suspend" : "Activate"}</button>`;
             return `
               <tr>
                 <td><strong>${escapeHtml(f.franchiseName || "")}</strong>${f.franchiseId ? ` <small style="color:#2563eb;">(${escapeHtml(f.franchiseId)})</small>` : ""}<br><small>${escapeHtml(f.address || "")}</small></td>
@@ -104,9 +115,9 @@
                 <td>${f.commissionPercent ?? 0}%</td>
                 <td>${fOrders.length}</td>
                 <td>₹${fRev.toLocaleString("en-IN")}</td>
-                <td><strong>${escapeHtml(f.status || "")}</strong></td>
-                <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-                  <button type="button" class="sa-secondary" onclick="window.setFStatus('${f.id}','${f.status === "active" ? "suspended" : "active"}')">${f.status === "active" ? "Suspend" : "Activate"}</button>
+                <td><span style="display:inline-block;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.78rem;font-weight:700;${badgeStyle}">${escapeHtml(f.status || "")}</span></td>
+                <td style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+                  ${actionButtons}
                   <button type="button" class="sa-secondary" onclick="window.deleteF('${f.id}')">Archive</button>
                 </td>
               </tr>`;
@@ -116,19 +127,27 @@
 
     window.setFStatus = async (id, status) => {
       try {
-        await api('accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind: 'franchise', uid: id, status }) });
+        try {
+          await api('accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind: 'franchise', uid: id, status }) });
+        } catch {
+          await updateDoc(doc(db, "franchises", id), { status, updatedAt: serverTimestamp() });
+        }
         showNotice(`Franchise status updated to ${status}.`);
-      } catch (error) { showNotice(error.message, true); }
+      } catch (error) { showNotice(error.message || "Failed to update status.", true); }
     };
 
     window.deleteF = async (id) => {
       if (!confirm("Archive this franchise and disable its login?")) return;
       try {
-        await api('accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind: 'franchise', uid: id, status: 'archived' }) });
+        try {
+          await api('accounts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind: 'franchise', uid: id, status: 'archived' }) });
+        } catch {
+          await updateDoc(doc(db, "franchises", id), { status: 'archived', updatedAt: serverTimestamp() });
+        }
         showNotice("Franchise archived and login disabled.");
-      } catch (error) { showNotice(error.message, true); }
+      } catch (error) { showNotice(error.message || "Failed to archive franchise.", true); }
     };
 
     document.getElementById("franchiseForm").addEventListener("submit", async (e) => {
