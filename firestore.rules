@@ -16,9 +16,8 @@ service cloud.firestore {
 
     function isFranchise() {
       return isSignedIn() && (
-        request.auth.token.get('role', '') == 'franchise' ||
-        (exists(/databases/$(database)/documents/franchises/$(request.auth.uid))
-          && get(/databases/$(database)/documents/franchises/$(request.auth.uid)).data.status == 'active')
+        exists(/databases/$(database)/documents/franchises/$(request.auth.uid))
+        && get(/databases/$(database)/documents/franchises/$(request.auth.uid)).data.status == 'active'
       );
     }
 
@@ -95,7 +94,8 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin() || isDelivery());
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin() || isDelivery()
+        || (isFranchise() && resource.data.franchiseId == request.auth.uid));
       // Orders are created by Cloud Functions after trusted price and stock checks.
       allow create: if false;
       allow update: if (isAdmin()

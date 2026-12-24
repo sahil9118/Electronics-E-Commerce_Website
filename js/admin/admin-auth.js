@@ -3,17 +3,22 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
-  getIdTokenResult
+  getIdTokenResult,
+  setPersistence,
+  browserSessionPersistence
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 /**
  * Sign in and verify an Admin or Super Admin custom claim.
+ * Uses session-only persistence so closing the tab/browser requires re-login.
  */
 export async function adminLogin(email, password) {
+  await setPersistence(auth, browserSessionPersistence);
   const cred = await signInWithEmailAndPassword(auth, email, password);
   const tokenResult = await getIdTokenResult(cred.user, true);
 
   if (tokenResult.claims.admin !== true && tokenResult.claims.role !== "super_admin") {
+    await signOut(auth);
     const err = new Error("Admin or Super Admin access required.");
     err.code = "auth/not-admin";
     throw err;
@@ -27,6 +32,7 @@ export async function adminLogin(email, password) {
  */
 export async function adminLogout() {
   document.documentElement.style.visibility = "hidden";
+  sessionStorage.clear();
   await signOut(auth);
   window.location.replace("/admin/login.html");
 }

@@ -643,23 +643,60 @@ exports.checkRazorpayQrStatus = onCall(async (request) => {
   return { status: "paid", orderId: pending.orderId, paymentId: captured.id };
 });
 
+async function sendBrevoApiEmail({ to, toName, subject, htmlContent }) {
+  const apiKey = process.env.BREVO_API_KEY;
+  const senderEmail = process.env.SENDER_EMAIL || process.env.BREVO_SENDER_EMAIL || process.env.EMAIL_USER;
+  const senderName = process.env.SENDER_NAME || "ElectroMart Orders";
+  if (!apiKey || !senderEmail) {
+    throw new Error("BREVO_API_KEY and SENDER_EMAIL must be configured in functions/.env");
+  }
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "accept": "application/json",
+      "api-key": apiKey,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      sender: { name: senderName, email: senderEmail },
+      to: [{ email: to, ...(toName ? { name: toName } : {}) }],
+      subject,
+      htmlContent
+    })
+  });
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Brevo API error ${response.status}: ${errText}`);
+  }
+  return response.json();
+}
+
 exports.sendWelcomeEmail = onDocumentCreated("users/{userId}", async (event) => {
   const user = event.data?.data();
-  if (!user?.email || !process.env.EMAIL_USER) return;
+  if (!user?.email) return;
+
+  const subject = "Welcome to ElectroMart!";
+  const html = `<h2>Welcome, ${escapeHtml(user.fullName || "Customer")}!</h2><p>Your ElectroMart account has been created successfully. Happy shopping!</p>`;
+
+  if (process.env.BREVO_API_KEY) {
+    await sendBrevoApiEmail({ to: user.email, toName: user.fullName || "Customer", subject, htmlContent: html });
+    return;
+  }
+  if (!process.env.EMAIL_USER) return;
 
   const transporter = getTransporter();
   await transporter.sendMail({
     from: `"ElectroMart" <${process.env.EMAIL_USER}>`,
     to: user.email,
-    subject: "Welcome to ElectroMart!",
-    html: `<h2>Welcome, ${escapeHtml(user.fullName || "Customer")}!</h2><p>Your ElectroMart account has been created successfully. Happy shopping!</p>`
+    subject,
+    html
   });
 });
 
 exports.sendOrderStatusEmail = onDocumentWritten("orders/{orderId}", async (event) => {
   const after = event.data?.after?.data();
   const before = event.data?.before?.data();
-  if (!after || !after.customerEmail || !process.env.EMAIL_USER) return;
+  if (!after || !after.customerEmail) return;
 
   const newStatus = after.status;
   if (before && before.status === newStatus) return;
@@ -669,13 +706,22 @@ exports.sendOrderStatusEmail = onDocumentWritten("orders/{orderId}", async (even
   const logSnap = await logRef.get();
   if (logSnap.exists) return;
 
-  const transporter = getTransporter();
-  await transporter.sendMail({
-    from: `"ElectroMart Orders" <${process.env.EMAIL_USER}>`,
-    to: after.customerEmail,
-    subject: `Order ${after.orderId} — ${newStatus}`,
-    html: buildOrderEmailHtml(after, `Order Update: ${newStatus}`)
-  });
+  const subject = `Order ${after.orderId} — ${newStatus}`;
+  const html = buildOrderEmailHtml(after, `Order Update: ${newStatus}`);
+
+  if (process.env.BREVO_API_KEY) {
+    await sendBrevoApiEmail({ to: after.customerEmail, toName: after.customerName || "Customer", subject, htmlContent: html });
+  } else if (process.env.EMAIL_USER) {
+    const transporter = getTransporter();
+    await transporter.sendMail({
+      from: `"ElectroMart Orders" <${process.env.EMAIL_USER}>`,
+      to: after.customerEmail,
+      subject,
+      html
+    });
+  } else {
+    return;
+  }
 
   await logRef.set({
     orderId: after.orderId,
@@ -683,4 +729,27 @@ exports.sendOrderStatusEmail = onDocumentWritten("orders/{orderId}", async (even
     sentTo: after.customerEmail,
     sentAt: admin.firestore.FieldValue.serverTimestamp()
   });
+});
+
+exports.sendTestEmail = onCall(async (request) => {
+  if (!request.auth || (request.auth.token.admin !== true && request.auth.token.role !== "super_admin")) {
+    throw new HttpsError("permission-denied", "Super Admin or Admin access is required.");
+  }
+  const to = String(request.data?.to || request.auth.token.email || "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    throw new HttpsError("invalid-argument", "Provide a valid recipient email address.");
+  }
+  const now = new Date().toISOString();
+  const subject = `ElectroMart Test Email — ${now}`;
+  const htmlContent = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
+    <div style="background:#0f172a;color:#fff;padding:18px 24px;font-size:20px;font-weight:800;">Electro<span style="color:#38bdf8;">Mart</span></div>
+    <div style="padding:24px;color:#1e293b;">
+      <h2 style="margin-top:0;color:#2563eb;">Email Integration Verified</h2>
+      <p>This test email was sent automatically from Firebase Cloud Functions using the Brevo API.</p>
+      <p><strong>Timestamp:</strong> ${escapeHtml(now)}</p>
+      <p><strong>Sent by:</strong> ${escapeHtml(request.auth.token.email || "Super Admin")}</p>
+    </div>
+  </div>`;
+  const result = await sendBrevoApiEmail({ to, toName: "ElectroMart Admin", subject, htmlContent });
+  return { success: true, to, messageId: result?.messageId || "" };
 });

@@ -4,7 +4,6 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
-  getIdTokenResult
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -33,46 +32,38 @@ export async function franchiseLogin(email, password) {
   const cred = await signInWithEmailAndPassword(auth, email, password);
   const record = await getFranchiseRecord(cred.user);
   if (!record) {
-    const token = await getIdTokenResult(cred.user, true);
-    if (token.claims.role !== "franchise") {
-      await signOut(auth);
-      throw new Error("Access denied. Active franchise account required.");
-    }
-    return { user: cred.user, franchise: { id: cred.user.uid, franchiseName: "Franchise", commissionPercent: 10 } };
+    await signOut(auth);
+    throw new Error("Access denied. Active franchise account required.");
   }
   return { user: cred.user, franchise: record };
 }
 
 export async function franchiseLogout() {
+  document.documentElement.style.visibility = "hidden";
   await signOut(auth);
-  window.location.href = "/franchise/login.html";
+  window.location.replace("/franchise/login.html");
 }
 
 export function requireFranchise(onReady) {
   document.documentElement.style.visibility = "hidden";
+  let ready = false;
   onAuthStateChanged(auth, async (user) => {
     if (!user) {
-      window.location.href = "/franchise/login.html";
+      window.location.replace("/franchise/login.html");
       return;
     }
     try {
       const record = await getFranchiseRecord(user);
       if (!record) {
-        const token = await getIdTokenResult(user, true);
-        if (token.claims.role !== "franchise") {
-          await signOut(auth);
-          window.location.href = "/franchise/login.html";
-          return;
-        }
-        document.documentElement.style.visibility = "visible";
-        if (onReady) onReady(user, { id: user.uid, franchiseName: "Franchise", commissionPercent: 10 });
+        window.location.replace("/franchise/login.html?denied=1");
         return;
       }
-      document.documentElement.style.visibility = "visible";
-      if (onReady) onReady(user, record);
+      if (auth.currentUser !== user) return;
+      document.documentElement.style.removeProperty("visibility");
+      if (!ready && onReady) onReady(user, record);
+      ready = true;
     } catch {
-      await signOut(auth);
-      window.location.href = "/franchise/login.html";
+      window.location.replace("/franchise/login.html?denied=1");
     }
   });
 }

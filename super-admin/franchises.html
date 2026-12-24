@@ -14,6 +14,7 @@
         <a href="index.html">Catalog &amp; Overview</a>
         <a href="franchises.html" class="active">Franchises</a>
         <a href="admins.html">Admins</a>
+        <a href="emails.html">Email Integration</a>
       </nav>
       <a href="../index.html" class="sa-store-link">View storefront ↗</a>
     </aside>
@@ -106,7 +107,7 @@
             const fRev = fOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
             return `
               <tr>
-                <td><strong>${f.franchiseName}</strong><br><small>${f.address || ""}</small></td>
+                <td><strong>${f.franchiseName}</strong>${f.franchiseId ? ` <small style="color:#2563eb;">(${f.franchiseId})</small>` : ""}<br><small>${f.address || ""}</small></td>
                 <td>${f.ownerName}<br><small>${f.email} • ${f.mobile || ""}</small></td>
                 <td>${f.commissionPercent ?? 0}%</td>
                 <td>${fOrders.length}</td>
@@ -140,17 +141,23 @@
       btn.disabled = true;
       try {
         const email = document.getElementById("fEmail").value.trim().toLowerCase();
+        const mobile = document.getElementById("fMobile").value.trim();
+        if (!/^\d{10}$/.test(mobile)) {
+          throw new Error("Please enter a valid 10-digit mobile number.");
+        }
         const password = document.getElementById("fPassword").value;
         const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         const uid = cred.user.uid;
         await signOut(secondaryAuth);
 
+        const franchiseId = `FRN-${Date.now().toString(36).toUpperCase().slice(-6)}`;
         const data = {
           uid,
+          franchiseId,
           franchiseName: document.getElementById("fName").value.trim(),
           ownerName: document.getElementById("fOwner").value.trim(),
           email,
-          mobile: document.getElementById("fMobile").value.trim(),
+          mobile,
           address: document.getElementById("fAddress").value.trim(),
           commissionPercent: Number(document.getElementById("fCommission").value || 0),
           status: document.getElementById("fStatus").value,
@@ -158,9 +165,9 @@
           createdAt: serverTimestamp()
         };
         await setDoc(doc(db, "franchises", uid), data);
-        await logActivity("franchise_created", uid, `Created franchise ${data.franchiseName}`);
+        await logActivity("franchise_created", uid, `Created franchise ${data.franchiseName} (${franchiseId})`);
         e.target.reset();
-        showNotice(`Franchise "${data.franchiseName}" created! Login at /franchise/login.html.`);
+        showNotice(`Franchise "${data.franchiseName}" (${franchiseId}) created! Login at /franchise/login.html.`);
       } catch (err) {
         showNotice(err.message || "Failed to create franchise.", true);
       } finally {

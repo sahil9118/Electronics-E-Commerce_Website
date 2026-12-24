@@ -68,6 +68,7 @@ createServer(async (req, res) => {
 
     const parts = decodeURIComponent(url.pathname).split('/').filter(Boolean);
     if (parts.length === 0) parts.push('index.html');
+    else if (url.pathname.endsWith('/') || (parts.length === 1 && publicFolders.has(parts[0]))) parts.push('index.html');
     if (parts.some((part) => part === '.' || part === '..' || part.startsWith('.')) ||
         (parts.length > 1 && !publicFolders.has(parts[0])) ||
         !contentTypes[path.extname(parts.at(-1))]) {

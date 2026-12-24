@@ -23,6 +23,10 @@
   <script type="module">
     import { franchiseLogin } from "../js/franchise/auth.js";
     const message = document.getElementById("message");
+    if (new URLSearchParams(window.location.search).has("denied")) {
+      message.textContent = "Unauthorized. An active franchise account is required.";
+      message.hidden = false;
+    }
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = document.getElementById("loginButton");

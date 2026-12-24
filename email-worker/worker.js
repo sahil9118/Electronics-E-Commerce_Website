@@ -101,7 +101,7 @@ async function processJob(ref) {
         : error.responseCode ? `SMTP provider returned ${error.responseCode}` : 'Email service unavailable',
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
-    console.error(`Email delivery ${permanent ? 'failed' : 'will retry'} for ${job.orderId}: ${error.status || error.responseCode || 'network error'}`);
+    console.error(`Email delivery ${permanent ? 'failed' : 'will retry'} for ${job.orderId}: ${error.status || error.responseCode || 'network error'}${error.responseCode === 535 ? ' (check BREVO_SMTP_LOGIN and BREVO_SMTP_KEY in .env)' : ''}`);
   }
 }
 
@@ -131,7 +131,10 @@ const server = http.createServer((request, response) => {
   response.writeHead(health ? (listenerReady ? 200 : 503) : 404, { 'content-type': 'text/plain' });
   response.end(health ? (listenerReady ? 'ok' : 'starting') : 'not found');
 });
-server.listen(Number(process.env.PORT || 8080), () => console.log('ElectroMart email worker running'));
+server.listen(Number(process.env.PORT || 8080), () => {
+  const mode = process.env.BREVO_SMTP_KEY ? 'Brevo SMTP (smtp-relay.brevo.com:587)' : 'Brevo REST API';
+  console.log(`ElectroMart email worker running | mode=${mode} | sender=${senderEmail}`);
+});
 
 function shutdown() {
   clearInterval(timer);

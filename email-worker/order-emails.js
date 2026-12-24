@@ -113,27 +113,95 @@ function emailForOrder(order, type, storeUrl) {
     }
   }[type];
   if (!message) throw new Error('Unsupported order email status');
-  const items = (Array.isArray(order.items) ? order.items : []).map((item) =>
-    `<li style="padding:5px 0;">${escapeHtml(item.name || 'Product')} × ${Number(item.quantity || 0)}</li>`
-  ).join('');
+  const items = (Array.isArray(order.items) ? order.items : []).map((item) => {
+    const qty = Number(item.quantity || 0);
+    const price = item.price != null ? money(item.price) : '';
+    const lineTotal = item.price != null ? money(Number(item.price) * qty) : '';
+    return `<tr>
+      <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:14px;">${escapeHtml(item.name || 'Product')}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:14px;text-align:center;">${qty}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:14px;text-align:right;">${lineTotal || price || '—'}</td>
+    </tr>`;
+  }).join('');
+  const statusColor = {
+    'Order Placed': '#2563eb',
+    'Stock Review': '#d97706',
+    'Order Confirmed': '#0284c7',
+    Processing: '#4f46e5',
+    Shipped: '#0891b2',
+    'Out for Delivery': '#7c3aed',
+    Delivered: '#16a34a',
+    Cancelled: '#dc2626',
+    'Return Requested': '#ea580c',
+    Returned: '#64748b',
+    'Refund Initiated': '#d97706',
+    Refunded: '#0d9488'
+  }[type] || '#2563eb';
+  const paymentMethod = escapeHtml(order.paymentMethod || order.payment?.method || 'Not specified');
   const summary = order.totalAmount != null
-    ? `<p style="margin:12px 0;"><strong>Order total:</strong> ${money(order.totalAmount)}</p>` : '';
+    ? `<tr><td colspan="2" style="padding:12px 8px 4px;font-weight:700;color:#0f172a;font-size:15px;">Order total</td><td style="padding:12px 8px 4px;font-weight:800;color:#0f172a;font-size:16px;text-align:right;">${money(order.totalAmount)}</td></tr>`
+    : '';
   const canTrack = !['Cancelled', 'Return Requested', 'Returned', 'Refund Initiated', 'Refunded'].includes(type);
   const demoNotice = order.isDemo
-    ? '<p style="padding:10px 12px;border-radius:8px;background:#fff7ed;color:#9a3412;"><strong>Test order:</strong> This is a demonstration checkout. No real payment was charged.</p>' : '';
-  const htmlContent = `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172337;">
-    <div style="max-width:600px;margin:24px auto;background:#fff;border:1px solid #dbe5f2;border-radius:14px;overflow:hidden;">
-      <div style="padding:22px 28px;background:#0f172a;color:#fff;font-size:23px;font-weight:800;">Electro<span style="color:#38bdf8;">Mart</span></div>
-      <div style="padding:28px;line-height:1.6;">
-        <h1 style="font-size:23px;line-height:1.3;margin:0 0 18px;color:#0f172a;">${message.title}</h1>
-        <p>Hi ${escapeHtml(name)},</p>${demoNotice}<p>${message.lead}</p>
-        <p><strong>Order ID:</strong> ${escapeHtml(orderId)}</p>
-        <p><strong>Status:</strong> ${escapeHtml(type)}</p>${summary}
-        ${items ? `<p style="margin-bottom:4px;"><strong>Items</strong></p><ul style="padding-left:20px;margin-top:4px;">${items}</ul>` : ''}
-        ${canTrack ? `<p style="margin:24px 0;"><a href="${escapeHtml(trackingUrl)}" style="display:inline-block;padding:11px 19px;border-radius:8px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;">Track your order</a></p>` : ''}
-        <p style="font-size:13px;color:#64748b;">If you need help, visit your ElectroMart account. This is an order update, not a payment request.</p>
-      </div>
-    </div></body></html>`;
+    ? '<p style="padding:10px 12px;border-radius:8px;background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;font-size:13px;"><strong>Test order:</strong> This is a demonstration checkout. No real payment was charged.</p>' : '';
+  const htmlContent = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${escapeHtml(message.title)}</title></head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#172337;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f5f9;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #dbe5f2;border-radius:14px;overflow:hidden;">
+        <tr>
+          <td style="padding:22px 28px;background:#0f172a;color:#ffffff;">
+            <div style="font-size:24px;font-weight:800;letter-spacing:-0.3px;">Electro<span style="color:#38bdf8;">Mart</span></div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Genuine Electronics &bull; Fast Delivery</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px;line-height:1.6;">
+            <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:${statusColor};color:#ffffff;font-size:12px;font-weight:700;letter-spacing:0.2px;margin-bottom:14px;">${escapeHtml(type)}</span>
+            <h1 style="font-size:22px;line-height:1.3;margin:0 0 14px;color:#0f172a;">${escapeHtml(message.title)}</h1>
+            <p style="margin:0 0 12px;">Hi ${escapeHtml(name)},</p>
+            ${demoNotice}
+            <p style="margin:0 0 20px;color:#334155;">${escapeHtml(message.lead)}</p>
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin-bottom:20px;">
+              <tr>
+                <td style="padding:4px 12px;font-size:13px;color:#64748b;">Order ID</td>
+                <td style="padding:4px 12px;font-size:13px;color:#0f172a;font-weight:700;text-align:right;">${escapeHtml(orderId)}</td>
+              </tr>
+              <tr>
+                <td style="padding:4px 12px;font-size:13px;color:#64748b;">Status</td>
+                <td style="padding:4px 12px;font-size:13px;color:${statusColor};font-weight:700;text-align:right;">${escapeHtml(type)}</td>
+              </tr>
+              <tr>
+                <td style="padding:4px 12px;font-size:13px;color:#64748b;">Payment Method</td>
+                <td style="padding:4px 12px;font-size:13px;color:#0f172a;font-weight:600;text-align:right;">${paymentMethod}</td>
+              </tr>
+            </table>
+            ${items ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-bottom:18px;">
+              <thead>
+                <tr style="background:#f1f5f9;">
+                  <th style="padding:8px;text-align:left;font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:0.4px;">Product</th>
+                  <th style="padding:8px;text-align:center;font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:0.4px;">Qty</th>
+                  <th style="padding:8px;text-align:right;font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:0.4px;">Amount</th>
+                </tr>
+              </thead>
+              <tbody>${items}${summary}</tbody>
+            </table>` : (order.totalAmount != null ? `<p style="margin:12px 0;font-size:15px;"><strong>Order total:</strong> ${money(order.totalAmount)}</p>` : '')}
+            ${canTrack ? `<p style="margin:24px 0;"><a href="${escapeHtml(trackingUrl)}" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;">Track Your Order</a></p>` : ''}
+            <p style="font-size:13px;color:#64748b;margin:20px 0 0;border-top:1px solid #e2e8f0;padding-top:16px;">If you have any questions, visit your ElectroMart account. This is an automated order update.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:14px 28px;background:#f8fafc;color:#94a3b8;font-size:12px;text-align:center;">
+            &copy; ${new Date().getFullYear()} ElectroMart. All rights reserved.
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
   return { subject: `${order.isDemo ? '[TEST] ' : ''}${message.subject}`, htmlContent };
 }
 

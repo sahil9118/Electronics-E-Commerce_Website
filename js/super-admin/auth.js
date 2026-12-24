@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, getIdTokenResult } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, getIdTokenResult, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getStorage } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 
@@ -29,6 +29,7 @@ export async function hasSuperAdminRole(user) {
 }
 
 export async function login(email, password) {
+  await setPersistence(auth, browserSessionPersistence);
   const credential = await signInWithEmailAndPassword(auth, email, password);
   if (!(await hasSuperAdminRole(credential.user))) {
     await signOut(auth);
@@ -39,6 +40,7 @@ export async function login(email, password) {
 
 export async function logout() {
   document.documentElement.style.visibility = 'hidden';
+  sessionStorage.clear();
   await signOut(auth);
   location.replace('/super-admin/login.html');
 }
@@ -48,10 +50,12 @@ export async function requireRole() {
   if (!user) { location.replace('/super-admin/login.html'); return null; }
   try {
     if (!(await hasSuperAdminRole(user))) {
+      await signOut(auth);
       location.replace('/super-admin/login.html?denied=1');
       return null;
     }
   } catch {
+    await signOut(auth);
     location.replace('/super-admin/login.html');
     return null;
   }

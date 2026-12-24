@@ -63,6 +63,7 @@
   </div>
   <script type="module">
     import { db, requireFranchise, franchiseLogout } from "../js/franchise/auth.js";
+    import { escapeHtml } from "../js/escape.js";
     import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     document.getElementById("logoutBtn").addEventListener("click", franchiseLogout);
@@ -73,26 +74,30 @@
       const commPct = Number(franchise.commissionPercent || 0);
       document.getElementById("kpiCommission").textContent = `${commPct}%`;
 
-      const [oSnap, pSnap] = await Promise.all([
-        getDocs(query(collection(db, "orders"), where("franchiseId", "==", franchise.id))).catch(() => ({ docs: [] })),
-        getDocs(collection(db, "products")).catch(() => ({ docs: [] }))
+      const [ordersResult, productsResult] = await Promise.allSettled([
+        getDocs(query(collection(db, "orders"), where("franchiseId", "==", franchise.id))),
+        getDocs(collection(db, "products"))
       ]);
+      const oSnap = ordersResult.status === "fulfilled" ? ordersResult.value : { docs: [] };
+      const pSnap = productsResult.status === "fulfilled" ? productsResult.value : { docs: [] };
 
       const orders = oSnap.docs.map((d) => d.data());
       const revenue = orders.filter((o) => o.status !== "Cancelled").reduce((s, o) => s + Number(o.totalAmount || 0), 0);
       const net = Math.round(revenue * (1 - commPct / 100));
 
-      document.getElementById("kpiRevenue").textContent = `₹${revenue.toLocaleString("en-IN")}`;
-      document.getElementById("kpiNet").textContent = `₹${net.toLocaleString("en-IN")}`;
-      document.getElementById("kpiOrders").textContent = orders.length;
+      document.getElementById("kpiRevenue").textContent = ordersResult.status === "fulfilled" ? `₹${revenue.toLocaleString("en-IN")}` : "—";
+      document.getElementById("kpiNet").textContent = ordersResult.status === "fulfilled" ? `₹${net.toLocaleString("en-IN")}` : "—";
+      document.getElementById("kpiOrders").textContent = ordersResult.status === "fulfilled" ? orders.length : "—";
 
-      document.getElementById("orderRows").innerHTML = orders.length
-        ? orders.map((o) => `<tr><td><strong>${o.orderId}</strong></td><td>${o.customerName || "-"}</td><td>₹${Number(o.totalAmount || 0).toLocaleString("en-IN")}</td><td>${o.status}</td></tr>`).join("")
+      document.getElementById("orderRows").innerHTML = ordersResult.status !== "fulfilled"
+        ? `<tr><td colspan="4">Could not load assigned orders. Please retry.</td></tr>` : orders.length
+        ? orders.map((o) => `<tr><td><strong>${escapeHtml(o.orderId || "")}</strong></td><td>${escapeHtml(o.customerName || "-")}</td><td>₹${Number(o.totalAmount || 0).toLocaleString("en-IN")}</td><td>${escapeHtml(o.status || "-")}</td></tr>`).join("")
         : `<tr><td colspan="4">No orders assigned to this franchise yet.</td></tr>`;
 
-      const products = pSnap.docs.map((d) => d.data()).filter((p) => !p.franchiseId || p.franchiseId === franchise.id);
-      document.getElementById("productRows").innerHTML = products.length
-        ? products.map((p) => `<tr><td><strong>${p.name}</strong></td><td>${p.category || "-"}</td><td>₹${Number(p.discountPrice || p.price || 0).toLocaleString("en-IN")}</td><td>${p.stock ?? 0}</td></tr>`).join("")
+      const products = pSnap.docs.map((d) => d.data()).filter((p) => p.franchiseId === franchise.id);
+      document.getElementById("productRows").innerHTML = productsResult.status !== "fulfilled"
+        ? `<tr><td colspan="4">Could not load products. Please retry.</td></tr>` : products.length
+        ? products.map((p) => `<tr><td><strong>${escapeHtml(p.name || "")}</strong></td><td>${escapeHtml(p.category || "-")}</td><td>₹${Number(p.discountPrice || p.price || 0).toLocaleString("en-IN")}</td><td>${Number(p.stock ?? 0)}</td></tr>`).join("")
         : `<tr><td colspan="4">No products assigned yet.</td></tr>`;
     });
   </script>
