@@ -8,7 +8,8 @@ export default {
       const actor = await requireSuperAdmin(request);
       const db = getSuperAdminDatabase();
       if (request.method === 'POST') {
-        return Response.json(await saveProduct(db, actor, await readJson(request)), { status: 201 });
+        const payload = await readJson(request);
+        return Response.json(await saveProduct(db, actor, payload, null, payload?.productId || null), { status: 201 });
       }
       const snap = await db.collection('products').get();
       return Response.json({ products: snap.docs.map((doc) => productForEditor(doc.id, doc.data())) }, {

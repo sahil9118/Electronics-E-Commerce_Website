@@ -11,7 +11,7 @@ import superUpload from '../api/super-admin/upload.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.PORT || 5175);
-const publicFolders = new Set(['admin', 'delivery', 'super-admin', 'js', 'css', 'images', 'assets']);
+const publicFolders = new Set(['admin', 'delivery', 'super-admin', 'franchise', 'js', 'css', 'images', 'assets']);
 const apiRoutes = {
   '/api/checkout': checkout,
   '/api/super-admin/products': superProducts,

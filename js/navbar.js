@@ -257,6 +257,8 @@ function renderFooter() {
             <li><a href="cart.html">Shopping Cart</a></li>
             <li><a href="admin/login.html">Admin Panel</a></li>
             <li><a href="delivery/login.html">Delivery Portal</a></li>
+            <li><a href="franchise/login.html">Franchise Portal</a></li>
+            <li><a href="super-admin/login.html">Super Admin</a></li>
           </ul>
         </div>
       </div>

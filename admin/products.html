@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="admin-pending" style="visibility:hidden">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -53,7 +53,6 @@
       collection,
       onSnapshot,
       doc,
-      deleteDoc,
       updateDoc
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -95,7 +94,7 @@
       tbody.innerHTML = filtered
         .map((p) => {
           const active = p.active !== false;
-          const img = (Array.isArray(p.images) && p.images[0]) || p.image || FALLBACK_IMG;
+          const img = p.frontImageUrl || (Array.isArray(p.images) && p.images[0]) || p.image || FALLBACK_IMG;
           return `
           <tr>
             <td>
@@ -115,12 +114,12 @@
             <td><span class="badge-pill ${Number(p.stock ?? 0) === 0 ? "badge-red" : Number(p.stock ?? 0) <= 5 ? "badge-amber" : "badge-green"}">${p.stock ?? 0}</span></td>
             <td>
               <button type="button" class="badge-pill ${active ? "badge-green" : "badge-red"}" style="border:none;cursor:pointer;" onclick="window.toggleActive('${p.id}', ${!active})">
-                ${active ? "Active" : "Inactive"}
+                ${p.status === "archived" ? "Archived" : active ? "Active" : "Inactive"}
               </button>
             </td>
             <td style="display:flex;gap:0.45rem;align-items:center;">
               <a href="edit-product.html?id=${p.id}" class="btn btn-outline" style="padding:0.3rem 0.65rem;font-size:0.8rem;">Edit</a>
-              <button type="button" class="btn btn-outline" style="padding:0.3rem 0.65rem;font-size:0.8rem;color:var(--danger);border-color:var(--danger);" onclick="window.deleteProduct('${p.id}')">Delete</button>
+              <button type="button" class="btn btn-outline" style="padding:0.3rem 0.65rem;font-size:0.8rem;color:var(--danger);border-color:var(--danger);" onclick="window.archiveProduct('${p.id}')">${p.status === "archived" ? "Restore" : "Archive"}</button>
             </td>
           </tr>`;
         })
@@ -128,14 +127,19 @@
     }
 
     window.toggleActive = async (id, nextState) => {
-      await updateDoc(doc(db, "products", id), { active: nextState });
+      await updateDoc(doc(db, "products", id), { active: nextState, status: nextState ? "active" : "draft", is_archived: false });
       toast(`Product marked ${nextState ? "Active" : "Inactive"}.`);
     };
 
-    window.deleteProduct = async (id) => {
-      if (!confirm("Delete this product permanently?")) return;
-      await deleteDoc(doc(db, "products", id));
-      toast("Product deleted.");
+    window.archiveProduct = async (id) => {
+      const product = allProducts.find((item) => item.id === id);
+      if (!product) return;
+      const restoring = product.status === "archived";
+      if (!confirm(restoring ? "Restore this product to the store?" : "Archive this product and remove it from the store?")) return;
+      await updateDoc(doc(db, "products", id), restoring
+        ? { active: true, status: "active", is_archived: false }
+        : { active: false, status: "archived", is_archived: true });
+      toast(restoring ? "Product restored." : "Product archived; its record and images are preserved.");
     };
 
     document.getElementById("prodSearchInput").addEventListener("input", renderProducts);

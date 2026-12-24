@@ -1,11 +1,14 @@
-import { api, logout, requireRole } from './auth.js';
+import { api, db, storage, logout, requireRole } from './auth.js';
+import { collection, doc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { createProductImageEditor } from '../admin/product-images.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('productForm');
 let products = [];
 let categories = [];
 let editingId = null;
-let images = [];
+let imageEditor;
+let pendingId = null;
 let slugTouched = false;
 
 function notice(message, error = false) {
@@ -43,7 +46,7 @@ function slugify(text) {
   return text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
 }
-function effectiveImage(product) { return product.images?.[0] || ''; }
+function effectiveImage(product) { return product.frontImageUrl || product.images?.[0] || ''; }
 
 function renderFilters() {
   const names = [...new Set([...categories, ...products.map((p) => p.category)].filter(Boolean))].sort();
@@ -132,35 +135,16 @@ async function changeStatus(product, status) {
   } catch (error) { notice(error.message, true); }
 }
 
-function releasePreviews() {
-  for (const image of images) if (image.preview) URL.revokeObjectURL(image.preview);
-}
-function renderImages() {
-  const list = $('imageList'); list.replaceChildren();
-  images.forEach((image, index) => {
-    const item = document.createElement('div'); item.className = 'sa-image-item';
-    const img = document.createElement('img'); img.src = image.preview || image.url; img.alt = `Product image ${index + 1}`;
-    const controls = document.createElement('div');
-    controls.append(button('←', () => moveImage(index, -1)));
-    controls.append(button('→', () => moveImage(index, 1)));
-    controls.append(button('×', () => { if (image.preview) URL.revokeObjectURL(image.preview); images.splice(index, 1); renderImages(); }, true));
-    item.append(img, controls); list.appendChild(item);
-  });
-}
-function moveImage(index, direction) {
-  const next = index + direction;
-  if (next < 0 || next >= images.length) return;
-  [images[index], images[next]] = [images[next], images[index]];
-  renderImages();
-}
 function closeEditor() {
-  releasePreviews(); images = [];
+  imageEditor?.setInitial();
+  pendingId = null;
   $('editor').hidden = true;
   form.reset();
 }
 function openEditor(product = null) {
   closeEditor();
   editingId = product?.id || null;
+  pendingId = editingId || doc(collection(db, 'products')).id;
   slugTouched = Boolean(product);
   $('editorTitle').textContent = product ? `Edit ${product.name}` : 'Add product';
   if (product) {
@@ -168,11 +152,12 @@ function openEditor(product = null) {
       form.elements[field].value = product[field] ?? '';
     }
     form.elements.variants.value = (product.variants || []).map((v) => `${v.name}: ${v.value}`).join('\n');
-    images = (product.images || []).map((url) => ({ url }));
   }
+  imageEditor.setInitial(product?.frontImageUrl || product?.images?.[0] || '',
+    product?.galleryImageUrls || product?.images?.slice(1) || []);
   const category = product?.category || '';
   $('categorySelect').value = category;
-  renderImages(); $('editor').hidden = false;
+  $('editor').hidden = false;
   $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -186,27 +171,14 @@ function formPayload() {
   return { name: values.name, slug: values.slug, sku: values.sku, description: values.description,
     sellingPrice: Number(values.sellingPrice), compareAtPrice: values.compareAtPrice ? Number(values.compareAtPrice) : 0,
     stock: Number(values.stock), category: values.category, brand: values.brand, status: values.status,
-    variants, images: images.map((image) => image.url) };
-}
-async function uploadPendingImages() {
-  for (const image of images) {
-    if (!image.file) continue;
-    const result = await api('upload', {
-      method: 'POST', headers: { 'Content-Type': image.file.type }, body: image.file
-    });
-    image.url = result.url;
-    delete image.file;
-    if (image.preview) { URL.revokeObjectURL(image.preview); delete image.preview; }
-  }
-  renderImages();
+    variants };
 }
 async function saveProduct(event) {
   event.preventDefault();
   const save = $('saveProduct'); save.disabled = true; save.textContent = 'Saving…';
   try {
-    if (images.length > 12) throw new Error('Use at most 12 images.');
-    await uploadPendingImages();
-    const payload = formPayload();
+    const payload = { ...formPayload(), ...await imageEditor.uploadAll(pendingId) };
+    if (!editingId) payload.productId = pendingId;
     await api(editingId ? `product?id=${encodeURIComponent(editingId)}` : 'products', {
       method: editingId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -220,6 +192,8 @@ async function saveProduct(event) {
 async function start() {
   const user = await requireRole();
   if (!user) return;
+  imageEditor = createProductImageEditor($('productImageEditor'), storage, (message) => notice(message, true));
+  document.documentElement.style.removeProperty('visibility');
   document.documentElement.classList.remove('sa-pending');
   $('actorEmail').textContent = user.email || '';
   $('logout').addEventListener('click', logout);
@@ -230,17 +204,6 @@ async function start() {
   for (const id of ['search', 'categoryFilter', 'statusFilter']) $(id).addEventListener(id === 'search' ? 'input' : 'change', renderProducts);
   form.elements.name.addEventListener('input', () => { if (!slugTouched) form.elements.slug.value = slugify(form.elements.name.value); });
   form.elements.slug.addEventListener('input', () => { slugTouched = true; });
-  $('imageFiles').addEventListener('change', (event) => {
-    for (const file of event.target.files) {
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 3 * 1024 * 1024) {
-        notice(`${file.name}: use a JPG, PNG, or WebP under 3 MB.`, true); continue;
-      }
-      if (images.length >= 12) { notice('Use at most 12 images.', true); break; }
-      images.push({ file, preview: URL.createObjectURL(file) });
-    }
-    event.target.value = '';
-    renderImages();
-  });
   form.addEventListener('submit', saveProduct);
   try { categories = (await api('categories')).categories; } catch (error) { notice(error.message, true); }
   await Promise.all([loadProducts(), loadAudit()]);

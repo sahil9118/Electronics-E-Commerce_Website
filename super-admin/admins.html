@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en" style="visibility:hidden">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Management — ElectroMart Super Admin</title>
+  <link rel="stylesheet" href="../css/super-admin.css" />
+</head>
+<body>
+  <div class="sa-app">
+    <aside class="sa-sidebar">
+      <a href="index.html" class="sa-brand"><span class="sa-mark">E</span><span>ElectroMart<br><small>SUPER ADMIN</small></span></a>
+      <nav aria-label="Super Admin">
+        <a href="index.html">Catalog &amp; Overview</a>
+        <a href="franchises.html">Franchises</a>
+        <a href="admins.html" class="active">Admins</a>
+      </nav>
+      <a href="../index.html" class="sa-store-link">View storefront ↗</a>
+    </aside>
+    <main class="sa-main">
+      <header class="sa-header">
+        <div><p class="sa-eyebrow">SUPER ADMIN CONTROL</p><h1>Admin Management</h1></div>
+        <div class="sa-header-actions"><span id="actorEmail"></span><button id="logout" type="button" class="sa-secondary">Sign out</button></div>
+      </header>
+      <p id="notice" class="sa-message" role="status" hidden></p>
+
+      <section class="sa-panel">
+        <div class="sa-section-head"><div><h2>+ Create Admin Account</h2><p class="sa-muted">Assign store-level permissions without exposing Super Admin controls.</p></div></div>
+        <form id="adminForm" class="sa-form">
+          <div class="sa-form-grid">
+            <label>Full Name<input id="aName" required placeholder="Admin Name" /></label>
+            <label>Email<input id="aEmail" type="email" required placeholder="storeadmin@electromart.com" /></label>
+            <label>Password<input id="aPassword" type="password" required minlength="6" placeholder="Min 6 characters" /></label>
+            <label>Status<select id="aStatus"><option value="true">Active</option><option value="false">Suspended</option></select></label>
+          </div>
+          <div style="display:flex;gap:1rem;flex-wrap:wrap;margin:0.75rem 0;">
+            <label><input type="checkbox" class="perm-cb" value="products" checked /> Products</label>
+            <label><input type="checkbox" class="perm-cb" value="orders" checked /> Orders</label>
+            <label><input type="checkbox" class="perm-cb" value="customers" checked /> Customers</label>
+            <label><input type="checkbox" class="perm-cb" value="inventory" checked /> Inventory</label>
+            <label><input type="checkbox" class="perm-cb" value="coupons" /> Coupons</label>
+            <label><input type="checkbox" class="perm-cb" value="reviews" /> Reviews</label>
+            <label><input type="checkbox" class="perm-cb" value="reports" /> Reports</label>
+          </div>
+          <div class="sa-form-actions"><button type="submit" id="saveAdminBtn" class="sa-primary">Create Admin</button></div>
+        </form>
+      </section>
+
+      <section class="sa-panel">
+        <div class="sa-section-head"><div><h2>Registered Admins</h2><p class="sa-muted">Manage permissions, activate, suspend, or remove admin records.</p></div></div>
+        <div class="sa-table-scroll">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Permissions</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="adminRows"><tr><td colspan="5">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { auth, db, requireRole, logout } from "../js/super-admin/auth.js";
+
+    const secondaryApp = initializeApp(auth.app.options, "AdminCreator");
+    const secondaryAuth = getAuth(secondaryApp);
+    const notice = document.getElementById("notice");
+    let currentActor = null;
+
+    function showNotice(msg, isError = false) {
+      notice.textContent = msg;
+      notice.style.background = isError ? "#FEF2F2" : "#F0FDF4";
+      notice.style.color = isError ? "#DC2626" : "#166534";
+      notice.hidden = false;
+      setTimeout(() => (notice.hidden = true), 4500);
+    }
+
+    async function logActivity(action, targetId, detail) {
+      await addDoc(collection(db, "activityLogs"), {
+        actorUid: currentActor?.uid || "",
+        actorEmail: currentActor?.email || "",
+        actorRole: "super_admin",
+        action,
+        targetId,
+        detail,
+        createdAt: serverTimestamp()
+      }).catch(() => {});
+    }
+
+    function render(docs) {
+      const items = docs.map((d) => ({ id: d.id, ...d.data() }));
+      document.getElementById("adminRows").innerHTML = items.length
+        ? items.map((a) => `
+          <tr>
+            <td><strong>${a.name || "-"}</strong></td>
+            <td>${a.email || "-"}</td>
+            <td>${Array.isArray(a.permissions) ? a.permissions.join(", ") : "Standard"}</td>
+            <td><strong>${a.isActive === false ? "Suspended" : "Active"}</strong></td>
+            <td style="display:flex;gap:0.4rem;">
+              <button type="button" class="sa-secondary" onclick="window.toggleAdmin('${a.id}', ${a.isActive === false})">${a.isActive === false ? "Activate" : "Suspend"}</button>
+              <button type="button" class="sa-secondary" onclick="window.deleteAdmin('${a.id}')">Remove</button>
+            </td>
+          </tr>`).join("")
+        : `<tr><td colspan="5">No admin records found in Firestore.</td></tr>`;
+    }
+
+    window.toggleAdmin = async (id, nextActive) => {
+      await updateDoc(doc(db, "admins", id), { isActive: nextActive, updatedAt: serverTimestamp() });
+      await logActivity("admin_status_change", id, `isActive set to ${nextActive}`);
+      showNotice(`Admin ${nextActive ? "activated" : "suspended"}.`);
+    };
+
+    window.deleteAdmin = async (id) => {
+      if (!confirm("Remove this admin record?")) return;
+      await deleteDoc(doc(db, "admins", id));
+      await logActivity("admin_removed", id, "Admin record removed");
+      showNotice("Admin removed.");
+    };
+
+    document.getElementById("adminForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("saveAdminBtn");
+      btn.disabled = true;
+      try {
+        const email = document.getElementById("aEmail").value.trim().toLowerCase();
+        const password = document.getElementById("aPassword").value;
+        const permissions = [...document.querySelectorAll(".perm-cb:checked")].map((cb) => cb.value);
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+        const uid = cred.user.uid;
+        await signOut(secondaryAuth);
+
+        await setDoc(doc(db, "admins", uid), {
+          uid,
+          name: document.getElementById("aName").value.trim(),
+          email,
+          role: "admin",
+          isActive: document.getElementById("aStatus").value === "true",
+          permissions,
+          createdAt: serverTimestamp()
+        });
+        await logActivity("admin_created", uid, `Created admin ${email}`);
+        e.target.reset();
+        showNotice(`Admin "${email}" created! Grant the Firebase Auth admin claim via scripts/setAdmin.js if needed for write rules.`);
+      } catch (err) {
+        showNotice(err.message || "Failed to create admin.", true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("logout").addEventListener("click", logout);
+
+    const user = await requireRole();
+    if (user) {
+      currentActor = user;
+      document.getElementById("actorEmail").textContent = user.email;
+      document.documentElement.style.visibility = "visible";
+      onSnapshot(collection(db, "admins"), (snap) => render(snap.docs));
+    }
+  </script>
+</body>
+</html>

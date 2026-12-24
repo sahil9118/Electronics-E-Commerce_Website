@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" style="visibility:hidden">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Franchise Dashboard — ElectroMart</title>
+  <link rel="stylesheet" href="../css/super-admin.css" />
+</head>
+<body>
+  <div class="sa-app">
+    <aside class="sa-sidebar">
+      <a href="dashboard.html" class="sa-brand"><span class="sa-mark">F</span><span>ElectroMart<br><small>FRANCHISE</small></span></a>
+      <nav aria-label="Franchise">
+        <a href="#overview">Overview</a>
+        <a href="#orders">My Orders</a>
+        <a href="#products">Products</a>
+      </nav>
+      <a href="../index.html" class="sa-store-link">View storefront ↗</a>
+    </aside>
+    <main class="sa-main">
+      <header class="sa-header">
+        <div>
+          <p class="sa-eyebrow">FRANCHISE DASHBOARD</p>
+          <h1 id="franchiseTitle">My Franchise</h1>
+        </div>
+        <div class="sa-header-actions">
+          <span id="franchiseEmail"></span>
+          <button id="logoutBtn" type="button" class="sa-secondary">Sign out</button>
+        </div>
+      </header>
+
+      <section id="overview" class="sa-stats">
+        <div class="sa-stat"><span>Total Revenue</span><strong id="kpiRevenue">₹0</strong></div>
+        <div class="sa-stat"><span>Commission (%)</span><strong id="kpiCommission">0%</strong></div>
+        <div class="sa-stat"><span>Net Earnings</span><strong id="kpiNet">₹0</strong></div>
+        <div class="sa-stat"><span>Orders</span><strong id="kpiOrders">0</strong></div>
+      </section>
+
+      <section id="orders" class="sa-panel">
+        <div class="sa-section-head">
+          <div><h2>Assigned Orders</h2><p class="sa-muted">Only orders belonging to your franchise are displayed.</p></div>
+        </div>
+        <div class="sa-table-scroll">
+          <table>
+            <thead><tr><th>Order ID</th><th>Customer</th><th>Amount</th><th>Status</th></tr></thead>
+            <tbody id="orderRows"><tr><td colspan="4">Loading orders…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="products" class="sa-panel">
+        <div class="sa-section-head">
+          <div><h2>Franchise Catalog</h2><p class="sa-muted">Assigned products and pricing for your store.</p></div>
+        </div>
+        <div class="sa-table-scroll">
+          <table>
+            <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th></tr></thead>
+            <tbody id="productRows"><tr><td colspan="4">Loading products…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module">
+    import { db, requireFranchise, franchiseLogout } from "../js/franchise/auth.js";
+    import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    document.getElementById("logoutBtn").addEventListener("click", franchiseLogout);
+
+    requireFranchise(async (user, franchise) => {
+      document.getElementById("franchiseTitle").textContent = franchise.franchiseName || "My Franchise";
+      document.getElementById("franchiseEmail").textContent = user.email || "";
+      const commPct = Number(franchise.commissionPercent || 0);
+      document.getElementById("kpiCommission").textContent = `${commPct}%`;
+
+      const [oSnap, pSnap] = await Promise.all([
+        getDocs(query(collection(db, "orders"), where("franchiseId", "==", franchise.id))).catch(() => ({ docs: [] })),
+        getDocs(collection(db, "products")).catch(() => ({ docs: [] }))
+      ]);
+
+      const orders = oSnap.docs.map((d) => d.data());
+      const revenue = orders.filter((o) => o.status !== "Cancelled").reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+      const net = Math.round(revenue * (1 - commPct / 100));
+
+      document.getElementById("kpiRevenue").textContent = `₹${revenue.toLocaleString("en-IN")}`;
+      document.getElementById("kpiNet").textContent = `₹${net.toLocaleString("en-IN")}`;
+      document.getElementById("kpiOrders").textContent = orders.length;
+
+      document.getElementById("orderRows").innerHTML = orders.length
+        ? orders.map((o) => `<tr><td><strong>${o.orderId}</strong></td><td>${o.customerName || "-"}</td><td>₹${Number(o.totalAmount || 0).toLocaleString("en-IN")}</td><td>${o.status}</td></tr>`).join("")
+        : `<tr><td colspan="4">No orders assigned to this franchise yet.</td></tr>`;
+
+      const products = pSnap.docs.map((d) => d.data()).filter((p) => !p.franchiseId || p.franchiseId === franchise.id);
+      document.getElementById("productRows").innerHTML = products.length
+        ? products.map((p) => `<tr><td><strong>${p.name}</strong></td><td>${p.category || "-"}</td><td>₹${Number(p.discountPrice || p.price || 0).toLocaleString("en-IN")}</td><td>${p.stock ?? 0}</td></tr>`).join("")
+        : `<tr><td colspan="4">No products assigned yet.</td></tr>`;
+    });
+  </script>
+</body>
+</html>

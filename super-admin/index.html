@@ -1,17 +1,22 @@
 <!doctype html>
-<html lang="en" class="sa-pending">
+<html lang="en" class="sa-pending" style="visibility:hidden">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Super Admin — ElectroMart</title>
   <link rel="stylesheet" href="../css/super-admin.css" />
+  <link rel="stylesheet" href="../css/product-image-editor.css" />
 </head>
 <body>
   <div class="sa-app">
     <aside class="sa-sidebar">
       <a href="index.html" class="sa-brand"><span class="sa-mark">E</span><span>ElectroMart<br><small>SUPER ADMIN</small></span></a>
       <nav aria-label="Super Admin">
-        <a href="#overview">Overview</a><a href="#products">Products</a><a href="#audit">Audit log</a>
+        <a href="#overview">Overview</a>
+        <a href="#products">Products</a>
+        <a href="franchises.html">Franchises</a>
+        <a href="admins.html">Admins</a>
+        <a href="#audit">Audit log</a>
       </nav>
       <a href="../index.html" class="sa-store-link">View storefront ↗</a>
     </aside>
@@ -35,7 +40,7 @@
           <div class="sa-form-grid"><label>Title<input name="name" required maxlength="180" /></label><label>Slug<input name="slug" required maxlength="100" pattern="[a-z0-9-]+" /></label><label>SKU<input name="sku" required maxlength="80" /></label><label>Category<input name="category" required maxlength="100" list="categoryOptions" id="categorySelect" /><datalist id="categoryOptions"></datalist></label><label>Brand<input name="brand" maxlength="100" /></label><label>Status<select name="status"><option value="draft">Draft</option><option value="active">Active</option><option value="archived">Archived</option></select></label><label>Selling price (₹)<input name="sellingPrice" type="number" min="0.01" step="0.01" required /></label><label>Compare-at price (₹)<input name="compareAtPrice" type="number" min="0" step="0.01" /></label><label>Stock quantity<input name="stock" type="number" min="0" step="1" required /></label></div>
           <label>Description<textarea name="description" rows="5" maxlength="5000" required></textarea></label>
           <label>Variants (optional; one per line as Name: Value)<textarea name="variants" rows="3" placeholder="Color: Blue&#10;Storage: 256GB"></textarea></label>
-          <div class="sa-image-box"><div><strong>Product images</strong><p class="sa-muted">JPG, PNG, or WebP. Up to 12 images, 3 MB each. Use arrows to reorder.</p></div><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple /><div id="imageList" class="sa-image-list"></div></div>
+          <div id="productImageEditor"></div>
           <div class="sa-form-actions"><button id="saveProduct" type="submit" class="sa-primary">Save product</button><button type="button" id="cancelEdit" class="sa-secondary">Cancel</button></div>
         </form>
       </section>

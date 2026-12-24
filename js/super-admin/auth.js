@@ -1,5 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, getIdTokenResult } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getStorage } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyBvP8aSRgYKXp6w1Jr3PCpTAbuxS1ZK9UM',
@@ -12,6 +14,8 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig, 'ElectroMartSuperAdmin');
 export const auth = getAuth(app);
+export const db = getFirestore(app);
+export const storage = getStorage(app);
 
 export const currentUser = () => new Promise((resolve) => {
   let stop = () => {};
@@ -34,8 +38,9 @@ export async function login(email, password) {
 }
 
 export async function logout() {
+  document.documentElement.style.visibility = 'hidden';
   await signOut(auth);
-  location.href = '/super-admin/login.html';
+  location.replace('/super-admin/login.html');
 }
 
 export async function requireRole() {
@@ -43,7 +48,6 @@ export async function requireRole() {
   if (!user) { location.replace('/super-admin/login.html'); return null; }
   try {
     if (!(await hasSuperAdminRole(user))) {
-      await signOut(auth);
       location.replace('/super-admin/login.html?denied=1');
       return null;
     }
@@ -51,6 +55,7 @@ export async function requireRole() {
     location.replace('/super-admin/login.html');
     return null;
   }
+  if (auth.currentUser !== user) return null;
   return user;
 }
 

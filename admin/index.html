@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en" style="visibility:hidden">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — ElectroMart</title>
+</head>
+<body>
+  <script type="module">
+    import { requireAdmin } from '../js/admin/admin-auth.js';
+    requireAdmin(() => window.location.replace('/admin/dashboard.html'));
+  </script>
+</body>
+</html>

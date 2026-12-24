@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="admin-pending" style="visibility:hidden">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Edit Product — ElectroAdmin</title>
   <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
   <link rel="stylesheet" href="../css/admin.css" />
+  <link rel="stylesheet" href="../css/product-image-editor.css" />
 </head>
 <body>
   <div class="admin-layout">
@@ -29,14 +30,17 @@
           <label><input type="checkbox" id="pFeatured" /> Featured</label>
           <label><input type="checkbox" id="pBestSeller" /> Best Seller</label>
         </div>
-        <button type="submit" class="btn btn-primary" style="width:fit-content;">Update Product</button>
+        <div id="productImageEditor"></div>
+        <p id="imageError" role="alert" style="display:none;color:#B91C1C;margin:0;"></p>
+        <button type="submit" id="updateProductBtn" class="btn btn-primary" style="width:fit-content;">Update Product</button>
       </form>
     </main>
   </div>
 
   <script type="module">
-    import { db } from "../js/firebase-config.js";
+    import { db, storage } from "../js/firebase-config.js";
     import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
+    import { createProductImageEditor } from "../js/admin/product-images.js";
     import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     renderAdminSidebar("products");
@@ -57,9 +61,21 @@
       document.getElementById("pBrand").value = p.brand || "";
       document.getElementById("pFeatured").checked = Boolean(p.featured);
       document.getElementById("pBestSeller").checked = Boolean(p.bestSeller);
+      const imageError = document.getElementById("imageError");
+      const showImageError = (message) => { imageError.textContent = message; imageError.style.display = "block"; };
+      const imageEditor = createProductImageEditor(document.getElementById("productImageEditor"), storage, showImageError);
+      const existingImages = Array.isArray(p.images) ? p.images : [];
+      imageEditor.setInitial(p.frontImageUrl || existingImages[0] || p.image || "",
+        Array.isArray(p.galleryImageUrls) ? p.galleryImageUrls : existingImages.slice(1));
 
       document.getElementById("editProductForm").addEventListener("submit", async (e) => {
         e.preventDefault();
+        const button = document.getElementById("updateProductBtn");
+        button.disabled = true;
+        button.textContent = "Saving...";
+        imageError.style.display = "none";
+        try {
+        const imageFields = await imageEditor.uploadAll(productId);
         await updateDoc(doc(db, "products", productId), {
           name: document.getElementById("pName").value.trim(),
           description: document.getElementById("pDesc").value.trim(),
@@ -69,10 +85,16 @@
           category: document.getElementById("pCategory").value.trim(),
           brand: document.getElementById("pBrand").value.trim(),
           featured: document.getElementById("pFeatured").checked,
-          bestSeller: document.getElementById("pBestSeller").checked
+          bestSeller: document.getElementById("pBestSeller").checked,
+          ...imageFields
         });
         alert("Product updated!");
         window.location.href = "products.html";
+        } catch (error) {
+          showImageError(error.message || "Failed to update product.");
+          button.disabled = false;
+          button.textContent = "Update Product";
+        }
       });
     });
   </script>

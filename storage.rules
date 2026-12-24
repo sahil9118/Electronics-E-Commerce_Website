@@ -3,7 +3,17 @@ service firebase.storage {
   match /b/{bucket}/o {
     match /products/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    match /products/{productId}/{kind}/{fileName} {
+      allow create: if request.auth != null
+        && (request.auth.token.get('admin', false) == true
+          || request.auth.token.get('role', '') == 'super_admin')
+        && (kind == 'front' || kind == 'gallery')
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow update, delete: if false;
     }
 
     match /banners/{allPaths=**} {

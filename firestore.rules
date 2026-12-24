@@ -5,8 +5,25 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.token.get('role', '') == 'super_admin';
+    }
+
     function isAdmin() {
-      return isSignedIn() && request.auth.token.admin == true;
+      return isSignedIn() && (request.auth.token.get('admin', false) == true
+        || request.auth.token.get('role', '') == 'super_admin');
+    }
+
+    function isFranchise() {
+      return isSignedIn() && (
+        request.auth.token.get('role', '') == 'franchise' ||
+        (exists(/databases/$(database)/documents/franchises/$(request.auth.uid))
+          && get(/databases/$(database)/documents/franchises/$(request.auth.uid)).data.status == 'active')
+      );
+    }
+
+    function isCatalogAdmin() {
+      return isAdmin();
     }
 
     function isDelivery() {
@@ -36,13 +53,25 @@ service cloud.firestore {
     }
 
     match /admins/{adminId} {
-      allow read: if isOwner(adminId) || isAdmin();
-      allow write: if false;
+      allow read: if isOwner(adminId) || isSuperAdmin() || isAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    match /franchises/{franchiseId} {
+      allow read: if isSuperAdmin() || isOwner(franchiseId);
+      allow write: if isSuperAdmin();
+    }
+
+    match /activityLogs/{logId} {
+      allow read: if isSuperAdmin();
+      allow create: if isSignedIn();
+      allow update, delete: if false;
     }
 
     match /products/{productId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isCatalogAdmin();
+      allow delete: if false;
     }
 
     match /categories/{categoryId} {

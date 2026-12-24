@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="admin-pending" style="visibility:hidden">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Add Product — ElectroAdmin</title>
   <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
   <link rel="stylesheet" href="../css/admin.css" />
+  <link rel="stylesheet" href="../css/product-image-editor.css" />
 </head>
 <body>
   <div class="admin-layout">
@@ -31,10 +32,8 @@
 
         <textarea id="pSpecs" rows="3" placeholder='Specifications JSON (e.g. {"RAM":"8GB","Storage":"256GB"})' style="padding:0.7rem;border:1px solid var(--border);border-radius:8px;"></textarea>
 
-        <div>
-          <label style="display:block;font-weight:600;margin-bottom:0.35rem;">Product Images (Multiple allowed)</label>
-          <input type="file" id="pImages" accept="image/*" multiple required />
-        </div>
+        <div id="productImageEditor"></div>
+        <p id="imageError" role="alert" style="display:none;color:#B91C1C;margin:0;"></p>
 
         <div style="display:flex;gap:1.5rem;">
           <label><input type="checkbox" id="pFeatured" /> Featured Product</label>
@@ -49,12 +48,15 @@
   <script type="module">
     import { db, storage } from "../js/firebase-config.js";
     import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
-    import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-    import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+    import { createProductImageEditor } from "../js/admin/product-images.js";
+    import { collection, doc, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     renderAdminSidebar("add-product");
 
     requireAdmin(() => {
+      const imageError = document.getElementById("imageError");
+      const showImageError = (message) => { imageError.textContent = message; imageError.style.display = "block"; };
+      const imageEditor = createProductImageEditor(document.getElementById("productImageEditor"), storage, showImageError);
       document.getElementById("addProductForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const btn = document.getElementById("saveProductBtn");
@@ -62,19 +64,16 @@
         btn.textContent = "Uploading...";
 
         try {
-          const files = document.getElementById("pImages").files;
-          const imageUrls = [];
-          for (const file of files) {
-            const storageRef = ref(storage, `products/${Date.now()}_${file.name}`);
-            await uploadBytes(storageRef, file);
-            imageUrls.push(await getDownloadURL(storageRef));
-          }
-
+          imageError.style.display = "none";
+          if (!imageEditor.hasFront()) throw new Error("Add a Front Image before saving this product.");
           let specs = {};
           const specsRaw = document.getElementById("pSpecs").value.trim();
           if (specsRaw) specs = JSON.parse(specsRaw);
-
-          await addDoc(collection(db, "products"), {
+          const productRef = doc(collection(db, "products"));
+          const imageFields = await imageEditor.uploadAll(productRef.id);
+          await runTransaction(db, async (transaction) => {
+            if ((await transaction.get(productRef)).exists()) throw new Error("Product ID already exists. Please retry.");
+            transaction.set(productRef, {
             name: document.getElementById("pName").value.trim(),
             description: document.getElementById("pDesc").value.trim(),
             price: Number(document.getElementById("pPrice").value),
@@ -83,17 +82,18 @@
             category: document.getElementById("pCategory").value.trim(),
             brand: document.getElementById("pBrand").value.trim(),
             specifications: specs,
-            images: imageUrls,
+            ...imageFields,
             featured: document.getElementById("pFeatured").checked,
             bestSeller: document.getElementById("pBestSeller").checked,
             active: true,
             createdAt: serverTimestamp()
+            });
           });
 
           alert("Product added successfully!");
           window.location.href = "products.html";
         } catch (err) {
-          alert(err.message || "Failed to add product.");
+          showImageError(err.message || "Failed to add product.");
           btn.disabled = false;
           btn.textContent = "Save Product";
         }

@@ -13,8 +13,13 @@
     <h1>Super Admin</h1>
     <p class="sa-muted">Sign in to manage the product catalog.</p>
     <form id="loginForm">
-      <label>Email <input id="email" type="email" autocomplete="username" required /></label>
-      <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+      <label>Email <input id="email" type="email" autocomplete="username" placeholder="admin@gmail.com" required /></label>
+      <label>Password
+        <div style="position:relative;">
+          <input id="password" type="password" autocomplete="current-password" required style="padding-right:3.5rem;" />
+          <button type="button" id="togglePwdBtn" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#2563EB;font-size:0.8rem;font-weight:700;cursor:pointer;">Show</button>
+        </div>
+      </label>
       <p id="message" role="alert" class="sa-message" hidden></p>
       <button class="sa-primary" type="submit" id="loginButton">Sign in</button>
     </form>
@@ -29,18 +34,40 @@
     }
     const existing = await currentUser();
     if (existing && await hasSuperAdminRole(existing).catch(() => false)) location.replace('index.html');
+    const pwdInput = document.getElementById('password');
+    document.getElementById('togglePwdBtn').addEventListener('click', (e) => {
+      const hidden = pwdInput.type === 'password';
+      pwdInput.type = hidden ? 'text' : 'password';
+      e.target.textContent = hidden ? 'Hide' : 'Show';
+    });
+
+    function friendlyError(error) {
+      const map = {
+        'auth/invalid-credential': 'Email or password is incorrect. If this account does not exist yet, create it in Firebase Auth and grant the super_admin role.',
+        'auth/wrong-password': 'Email or password is incorrect.',
+        'auth/user-not-found': 'No account found with this email.',
+        'auth/invalid-email': 'Please enter a valid email address.',
+        'auth/too-many-requests': 'Too many attempts. Please try again later.',
+        'auth/network-request-failed': 'Network error. Check your internet connection.'
+      };
+      return map[error.code] || error.message || 'Sign in failed.';
+    }
+
     document.getElementById('loginForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const button = document.getElementById('loginButton');
       button.disabled = true;
+      button.textContent = 'Signing in...';
       message.hidden = true;
       try {
-        await login(document.getElementById('email').value.trim(), document.getElementById('password').value);
+        await login(document.getElementById('email').value.trim().toLowerCase(), pwdInput.value);
         location.replace('index.html');
       } catch (error) {
-        message.textContent = error.message || 'Sign in failed.';
+        message.textContent = friendlyError(error);
         message.hidden = false;
+      } finally {
         button.disabled = false;
+        button.textContent = 'Sign in';
       }
     });
   </script>

@@ -40,12 +40,16 @@ export function validateProduct(input) {
   const brand = optionalText(input.brand, 'brand', 100);
   const status = String(input.status || 'draft');
   if (!statuses.has(status)) throw new SuperAdminError('Invalid product status.');
-  const images = input.images || [];
-  if (!Array.isArray(images) || images.length > 12 || images.some((url) => typeof url !== 'string' ||
+  const inputImages = input.images || [];
+  if (!Array.isArray(inputImages)) throw new SuperAdminError('Product images must be valid URLs.');
+  const frontImageUrl = String(input.frontImageUrl || inputImages[0] || '');
+  const galleryImageUrls = input.galleryImageUrls || inputImages.slice(1);
+  if (!Array.isArray(galleryImageUrls)) throw new SuperAdminError('Product images must be valid URLs.');
+  const images = [frontImageUrl, ...galleryImageUrls];
+  if (!frontImageUrl || images.length > 12 || images.some((url) => typeof url !== 'string' ||
       url.length > 2000 || /[\s"'<>`]/.test(url) || !(/^(https:\/\/|\/assets\/|assets\/)/.test(url)))) {
     throw new SuperAdminError('Product images must be valid URLs.');
   }
-  if (status === 'active' && images.length === 0) throw new SuperAdminError('Add an image before publishing this product.');
   const variants = input.variants || [];
   if (!Array.isArray(variants) || variants.length > 20 || variants.some((v) =>
     !v || typeof v !== 'object' || Array.isArray(v) ||
@@ -58,7 +62,7 @@ export function validateProduct(input) {
     price: compareAtPrice || sellingPrice,
     discountPrice: compareAtPrice ? sellingPrice : 0,
     stock, category, brand, status, active: status === 'active',
-    is_archived: status === 'archived', images,
+    is_archived: status === 'archived', frontImageUrl, galleryImageUrls, images,
     variants: variants.map((v) => ({ name: String(v.name).trim(), value: String(v.value || '').trim() }))
   };
 }
@@ -73,20 +77,26 @@ export function productForEditor(id, data) {
     description: data.description || '', sellingPrice: discounted ? sale : regular,
     compareAtPrice: discounted ? regular : 0, stock: Number(data.stock || 0),
     category: data.category || '', brand: data.brand || '', status,
+    frontImageUrl: data.frontImageUrl || data.images?.[0] || data.image || '',
+    galleryImageUrls: Array.isArray(data.galleryImageUrls) ? data.galleryImageUrls
+      : Array.isArray(data.images) ? data.images.slice(1) : [],
     images: Array.isArray(data.images) ? data.images : data.image ? [data.image] : [],
     variants: Array.isArray(data.variants) ? data.variants : []
   };
 }
 
-export async function saveProduct(db, actor, input, productId = null) {
+export async function saveProduct(db, actor, input, productId = null, createId = null) {
+  if (!productId && !input?.frontImageUrl) throw new SuperAdminError('Add a Front Image before saving this product.');
   const values = validateProduct(input);
-  const productRef = productId ? db.collection('products').doc(productId) : db.collection('products').doc();
+  if (createId && !/^[A-Za-z0-9_-]{1,150}$/.test(createId)) throw new SuperAdminError('Invalid product ID.');
+  const productRef = productId || createId ? db.collection('products').doc(productId || createId) : db.collection('products').doc();
   const slugRef = db.collection('productSlugs').doc(values.slug);
   const auditRef = db.collection('superAdminAudit').doc();
   await db.runTransaction(async (tx) => {
-    const existingSnap = productId ? await tx.get(productRef) : null;
+    const existingSnap = productId || createId ? await tx.get(productRef) : null;
     if (productId && !existingSnap.exists) throw new SuperAdminError('Product not found.', 404);
-    const existing = existingSnap?.data();
+    if (createId && existingSnap.exists) throw new SuperAdminError('Product ID already exists.', 409);
+    const existing = productId ? existingSnap.data() : null;
     const slugSnap = await tx.get(slugRef);
     if (slugSnap.exists && slugSnap.data().productId !== productRef.id) {
       throw new SuperAdminError('This slug is already used by another product.', 409);

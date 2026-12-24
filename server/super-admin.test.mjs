@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assertSuperAdminRole, SuperAdminError } from './super-admin-core.mjs';
-import { productForEditor, validateProduct, setProductStatus } from './super-admin-products.mjs';
+import { productForEditor, validateProduct, saveProduct, setProductStatus } from './super-admin-products.mjs';
 
 const input = {
   name: 'Galaxy Phone', slug: 'galaxy-phone', sku: 'GAL-01',
@@ -22,9 +22,21 @@ test('maps new fields onto the legacy storefront product schema', () => {
   assert.equal(product.discountPrice, 900);
   assert.equal(product.active, true);
   assert.equal(product.stock, 9);
+  assert.equal(product.frontImageUrl, 'https://example.com/phone.webp');
+  assert.deepEqual(product.galleryImageUrls, []);
+  assert.deepEqual(product.images, ['https://example.com/phone.webp']);
   assert.equal(productForEditor('p1', product).sellingPrice, 900);
+  assert.equal(productForEditor('old', { image: 'https://example.com/old.jpg' }).frontImageUrl, 'https://example.com/old.jpg');
   assert.equal(validateProduct({ ...input, status: 'archived' }).active, false);
+  assert.throws(() => validateProduct({ ...input, images: [], frontImageUrl: '' }), /images/i);
+  assert.deepEqual(validateProduct({ ...input, frontImageUrl: 'https://example.com/front.jpg',
+    galleryImageUrls: ['https://example.com/back.jpg'] }).images,
+    ['https://example.com/front.jpg', 'https://example.com/back.jpg']);
   assert.throws(() => validateProduct({ ...input, images: ['javascript:alert(1)'] }), /images/i);
+});
+
+test('new Super Admin products require an explicit Front Image', async () => {
+  await assert.rejects(saveProduct(null, null, input), /Front Image/);
 });
 
 test('archiving updates only catalog visibility and records an audit event', async () => {

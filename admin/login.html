@@ -52,6 +52,9 @@
     const emailInput = document.getElementById("adminEmail");
     const pwdInput = document.getElementById("adminPassword");
     const loginBtn = document.getElementById("adminLoginBtn");
+    if (new URLSearchParams(window.location.search).has("denied")) {
+      showMessage("Unauthorized. Sign in with an Admin or Super Admin account.");
+    }
 
     function showMessage(text, isError = true) {
       msgBox.textContent = text;
@@ -63,7 +66,7 @@
 
     function getFriendlyError(err) {
       const map = {
-        "auth/not-admin": "Access denied. Admin only.",
+        "auth/not-admin": "Unauthorized. Admin or Super Admin access is required.",
         "auth/invalid-credential": "Email or password is incorrect.",
         "auth/wrong-password": "Email or password is incorrect.",
         "auth/user-not-found": "Email or password is incorrect.",
@@ -80,7 +83,7 @@
       if (!user) return;
       try {
         const token = await getIdTokenResult(user, true);
-        if (token.claims.admin === true) {
+        if (token.claims.admin === true || token.claims.role === "super_admin") {
           window.location.href = "/admin/dashboard.html";
         }
       } catch {

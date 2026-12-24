@@ -7,15 +7,14 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 /**
- * Sign in as admin and verify Custom Claim { admin: true }.
+ * Sign in and verify an Admin or Super Admin custom claim.
  */
 export async function adminLogin(email, password) {
   const cred = await signInWithEmailAndPassword(auth, email, password);
   const tokenResult = await getIdTokenResult(cred.user, true);
 
-  if (tokenResult.claims.admin !== true) {
-    await signOut(auth);
-    const err = new Error("Access denied. Admin only.");
+  if (tokenResult.claims.admin !== true && tokenResult.claims.role !== "super_admin") {
+    const err = new Error("Admin or Super Admin access required.");
     err.code = "auth/not-admin";
     throw err;
   }
@@ -27,8 +26,9 @@ export async function adminLogin(email, password) {
  * Sign out admin and redirect to admin login.
  */
 export async function adminLogout() {
+  document.documentElement.style.visibility = "hidden";
   await signOut(auth);
-  window.location.href = "/admin/login.html";
+  window.location.replace("/admin/login.html");
 }
 
 /**
@@ -140,30 +140,31 @@ export function renderAdminSidebar(active) {
 }
 
 /**
- * Auth guard for all admin pages. Hides UI until Custom Claim { admin: true } is verified.
+ * Auth guard for all admin pages. Hides UI until an Admin claim is verified.
  */
 export function requireAdmin(onReady) {
   document.documentElement.style.visibility = "hidden";
+  let ready = false;
 
   onAuthStateChanged(auth, async (user) => {
     if (!user) {
-      window.location.href = "/admin/login.html";
+      window.location.replace("/admin/login.html");
       return;
     }
 
     try {
       const tokenResult = await getIdTokenResult(user, true);
-      if (tokenResult.claims.admin !== true) {
-        await signOut(auth);
-        window.location.href = "/admin/login.html";
+      if (tokenResult.claims.admin !== true && tokenResult.claims.role !== "super_admin") {
+        window.location.replace("/admin/login.html?denied=1");
         return;
       }
 
-      document.documentElement.style.visibility = "visible";
-      if (onReady) onReady(user);
+      if (auth.currentUser !== user) return;
+      document.documentElement.style.removeProperty("visibility");
+      if (!ready && onReady) onReady(user);
+      ready = true;
     } catch {
-      await signOut(auth);
-      window.location.href = "/admin/login.html";
+      window.location.replace("/admin/login.html?denied=1");
     }
   });
 }

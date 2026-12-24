@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en" style="visibility:hidden">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Franchise Management — ElectroMart Super Admin</title>
+  <link rel="stylesheet" href="../css/super-admin.css" />
+</head>
+<body>
+  <div class="sa-app">
+    <aside class="sa-sidebar">
+      <a href="index.html" class="sa-brand"><span class="sa-mark">E</span><span>ElectroMart<br><small>SUPER ADMIN</small></span></a>
+      <nav aria-label="Super Admin">
+        <a href="index.html">Catalog &amp; Overview</a>
+        <a href="franchises.html" class="active">Franchises</a>
+        <a href="admins.html">Admins</a>
+      </nav>
+      <a href="../index.html" class="sa-store-link">View storefront ↗</a>
+    </aside>
+    <main class="sa-main">
+      <header class="sa-header">
+        <div><p class="sa-eyebrow">SUPER ADMIN CONTROL</p><h1>Franchise Management</h1></div>
+        <div class="sa-header-actions"><span id="actorEmail"></span><button id="logout" type="button" class="sa-secondary">Sign out</button></div>
+      </header>
+      <p id="notice" class="sa-message" role="status" hidden></p>
+
+      <section class="sa-stats">
+        <div class="sa-stat"><span>Total Franchises</span><strong id="totalF">0</strong></div>
+        <div class="sa-stat"><span>Active</span><strong id="activeF">0</strong></div>
+        <div class="sa-stat"><span>Suspended</span><strong id="suspF">0</strong></div>
+        <div class="sa-stat"><span>Total Revenue</span><strong id="revF">₹0</strong></div>
+      </section>
+
+      <section class="sa-panel">
+        <div class="sa-section-head"><div><h2>+ Register New Franchise</h2><p class="sa-muted">Creates a unique login and isolated Franchise Dashboard without signing you out.</p></div></div>
+        <form id="franchiseForm" class="sa-form">
+          <div class="sa-form-grid">
+            <label>Franchise Name<input id="fName" required placeholder="ElectroMart Pune Hub" /></label>
+            <label>Owner Name<input id="fOwner" required placeholder="Owner Full Name" /></label>
+            <label>Email<input id="fEmail" type="email" required placeholder="pune@electromart.com" /></label>
+            <label>Mobile Number<input id="fMobile" required maxlength="10" placeholder="9876543210" /></label>
+            <label>Login Password<input id="fPassword" type="password" required minlength="6" placeholder="Min 6 characters" /></label>
+            <label>Commission (%)<input id="fCommission" type="number" min="0" max="100" step="0.5" value="10" required /></label>
+            <label>Status<select id="fStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select></label>
+            <label>Address<input id="fAddress" required placeholder="Street, City, State, PIN" /></label>
+          </div>
+          <div class="sa-form-actions"><button type="submit" id="saveFranchiseBtn" class="sa-primary">Create Franchise Account</button></div>
+        </form>
+      </section>
+
+      <section class="sa-panel">
+        <div class="sa-section-head"><div><h2>All Franchises &amp; Performance</h2><p class="sa-muted">Activate, suspend, edit commission, or remove franchise accounts.</p></div></div>
+        <div class="sa-table-scroll">
+          <table>
+            <thead><tr><th>Franchise</th><th>Owner / Contact</th><th>Commission</th><th>Orders</th><th>Revenue</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="franchiseRows"><tr><td colspan="7">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { collection, onSnapshot, getDocs, doc, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { auth, db, requireRole, logout } from "../js/super-admin/auth.js";
+
+    const secondaryApp = initializeApp(auth.app.options, "FranchiseCreator");
+    const secondaryAuth = getAuth(secondaryApp);
+    const notice = document.getElementById("notice");
+    let allOrders = [];
+    let currentActor = null;
+
+    function showNotice(msg, isError = false) {
+      notice.textContent = msg;
+      notice.style.background = isError ? "#FEF2F2" : "#F0FDF4";
+      notice.style.color = isError ? "#DC2626" : "#166534";
+      notice.hidden = false;
+      setTimeout(() => (notice.hidden = true), 4500);
+    }
+
+    async function logActivity(action, targetId, detail) {
+      await addDoc(collection(db, "activityLogs"), {
+        actorUid: currentActor?.uid || "",
+        actorEmail: currentActor?.email || "",
+        actorRole: "super_admin",
+        action,
+        targetId,
+        detail,
+        createdAt: serverTimestamp()
+      }).catch(() => {});
+    }
+
+    function render(docs) {
+      const items = docs.map((d) => ({ id: d.id, ...d.data() }));
+      document.getElementById("totalF").textContent = items.length;
+      document.getElementById("activeF").textContent = items.filter((f) => f.status === "active").length;
+      document.getElementById("suspF").textContent = items.filter((f) => f.status === "suspended").length;
+      const totalRev = allOrders.filter((o) => o.franchiseId && o.status !== "Cancelled").reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+      document.getElementById("revF").textContent = `₹${totalRev.toLocaleString("en-IN")}`;
+
+      document.getElementById("franchiseRows").innerHTML = items.length
+        ? items.map((f) => {
+            const fOrders = allOrders.filter((o) => o.franchiseId === f.id && o.status !== "Cancelled");
+            const fRev = fOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+            return `
+              <tr>
+                <td><strong>${f.franchiseName}</strong><br><small>${f.address || ""}</small></td>
+                <td>${f.ownerName}<br><small>${f.email} • ${f.mobile || ""}</small></td>
+                <td>${f.commissionPercent ?? 0}%</td>
+                <td>${fOrders.length}</td>
+                <td>₹${fRev.toLocaleString("en-IN")}</td>
+                <td><strong>${f.status}</strong></td>
+                <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                  <button type="button" class="sa-secondary" onclick="window.setFStatus('${f.id}','${f.status === "active" ? "suspended" : "active"}')">${f.status === "active" ? "Suspend" : "Activate"}</button>
+                  <button type="button" class="sa-secondary" onclick="window.deleteF('${f.id}')">Delete</button>
+                </td>
+              </tr>`;
+          }).join("")
+        : `<tr><td colspan="7">No franchises registered yet.</td></tr>`;
+    }
+
+    window.setFStatus = async (id, status) => {
+      await updateDoc(doc(db, "franchises", id), { status, updatedAt: serverTimestamp() });
+      await logActivity("franchise_status_change", id, `Status set to ${status}`);
+      showNotice(`Franchise status updated to ${status}.`);
+    };
+
+    window.deleteF = async (id) => {
+      if (!confirm("Delete this franchise record? They will lose portal access.")) return;
+      await deleteDoc(doc(db, "franchises", id));
+      await logActivity("franchise_deleted", id, "Franchise removed");
+      showNotice("Franchise deleted.");
+    };
+
+    document.getElementById("franchiseForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("saveFranchiseBtn");
+      btn.disabled = true;
+      try {
+        const email = document.getElementById("fEmail").value.trim().toLowerCase();
+        const password = document.getElementById("fPassword").value;
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+        const uid = cred.user.uid;
+        await signOut(secondaryAuth);
+
+        const data = {
+          uid,
+          franchiseName: document.getElementById("fName").value.trim(),
+          ownerName: document.getElementById("fOwner").value.trim(),
+          email,
+          mobile: document.getElementById("fMobile").value.trim(),
+          address: document.getElementById("fAddress").value.trim(),
+          commissionPercent: Number(document.getElementById("fCommission").value || 0),
+          status: document.getElementById("fStatus").value,
+          role: "franchise",
+          createdAt: serverTimestamp()
+        };
+        await setDoc(doc(db, "franchises", uid), data);
+        await logActivity("franchise_created", uid, `Created franchise ${data.franchiseName}`);
+        e.target.reset();
+        showNotice(`Franchise "${data.franchiseName}" created! Login at /franchise/login.html.`);
+      } catch (err) {
+        showNotice(err.message || "Failed to create franchise.", true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("logout").addEventListener("click", logout);
+
+    const user = await requireRole();
+    if (user) {
+      currentActor = user;
+      document.getElementById("actorEmail").textContent = user.email;
+      document.documentElement.style.visibility = "visible";
+      const oSnap = await getDocs(collection(db, "orders")).catch(() => ({ docs: [] }));
+      allOrders = oSnap.docs.map((d) => d.data());
+      onSnapshot(collection(db, "franchises"), (snap) => render(snap.docs));
+    }
+  </script>
+</body>
+</html>
