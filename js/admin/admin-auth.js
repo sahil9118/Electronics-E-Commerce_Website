@@ -83,6 +83,7 @@ export function renderAdminSidebar(active) {
       links: [
         { id: "orders", label: "Orders", href: "orders.html", icon: "🛒" },
         { id: "delivery-partners", label: "Delivery Partners", href: "delivery-partners.html", icon: "🛵" },
+        { id: "franchises", label: "Franchises", href: "../super-admin/franchises.html", icon: "🏢" },
         { id: "customers", label: "Customers", href: "customers.html", icon: "👥" },
         { id: "coupons", label: "Coupons", href: "coupons.html", icon: "🏷️" },
         { id: "reviews", label: "Reviews", href: "reviews.html", icon: "⭐" }

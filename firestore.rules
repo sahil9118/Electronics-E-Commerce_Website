@@ -63,8 +63,15 @@ service cloud.firestore {
     }
 
     match /franchises/{franchiseId} {
-      allow read: if isSuperAdmin() || isOwner(franchiseId);
-      allow write: if isSuperAdmin();
+      allow read: if isSuperAdmin() || isAdminArea('franchises') || isOwner(franchiseId);
+      allow create: if isSuperAdmin() || isAdminArea('franchises') || (
+        isOwner(franchiseId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role == 'franchise'
+      );
+      allow update: if isSuperAdmin() || isAdminArea('franchises');
+      allow delete: if isSuperAdmin();
     }
 
     match /activityLogs/{logId} {

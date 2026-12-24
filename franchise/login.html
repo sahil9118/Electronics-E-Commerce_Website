@@ -20,6 +20,9 @@
           <button type="button" id="togglePwdBtn" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#2563EB;font-size:0.8rem;font-weight:700;cursor:pointer;">Show</button>
         </div>
       </label>
+      <div style="text-align:right;margin:-0.25rem 0 0.75rem;">
+        <button type="button" id="forgotBtn" style="background:none;border:none;color:#2563EB;font-size:0.85rem;font-weight:600;cursor:pointer;">Forgot Password?</button>
+      </div>
       <p id="message" role="alert" class="sa-message" hidden></p>
       <button class="sa-primary" type="submit" id="loginButton">Sign in</button>
     </form>
@@ -36,13 +39,14 @@
       <label>Mobile (10 digits) <input id="aMobile" required maxlength="10" placeholder="9876543210" /></label>
       <label>Address <input id="aAddress" required placeholder="City, State, PIN" /></label>
       <label>Password <input id="aPassword" type="password" required minlength="6" placeholder="Min 6 characters" /></label>
+      <label>Confirm Password <input id="aConfirmPassword" type="password" required minlength="6" placeholder="Re-enter password" /></label>
       <p id="applyMessage" role="status" class="sa-message" hidden></p>
       <button class="sa-primary" type="submit" id="applyBtn">Submit Application</button>
     </form>
     <a class="sa-back" href="../index.html">← Back to storefront</a>
   </main>
   <script type="module">
-    import { createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
     import { auth, db, franchiseLogin } from "../js/franchise/auth.js";
     const message = document.getElementById("message");
@@ -60,13 +64,46 @@
       e.target.textContent = hidden ? "Hide" : "Show";
     });
 
+    document.getElementById("forgotBtn").addEventListener("click", async () => {
+      const email = document.getElementById("email").value.trim().toLowerCase();
+      message.hidden = true;
+      if (!email) {
+        message.textContent = "Enter your franchise email above first.";
+        message.hidden = false;
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        message.style.background = "#F0FDF4";
+        message.style.color = "#166534";
+        message.textContent = "Password reset email sent! Check your inbox.";
+        message.hidden = false;
+      } catch (err) {
+        message.style.background = "#FEF2F2";
+        message.style.color = "#DC2626";
+        message.textContent = err.message || "Could not send password reset email.";
+        message.hidden = false;
+      }
+    });
+
     applyForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = document.getElementById("applyBtn");
       const mobile = document.getElementById("aMobile").value.trim();
+      const password = document.getElementById("aPassword").value;
+      const confirmPassword = document.getElementById("aConfirmPassword").value;
       applyMsg.hidden = true;
       if (!/^\d{10}$/.test(mobile)) {
+        applyMsg.style.background = "#FEF2F2";
+        applyMsg.style.color = "#DC2626";
         applyMsg.textContent = "Please enter a valid 10-digit mobile number.";
+        applyMsg.hidden = false;
+        return;
+      }
+      if (password !== confirmPassword) {
+        applyMsg.style.background = "#FEF2F2";
+        applyMsg.style.color = "#DC2626";
+        applyMsg.textContent = "Passwords do not match.";
         applyMsg.hidden = false;
         return;
       }
@@ -74,7 +111,6 @@
       btn.textContent = "Submitting...";
       try {
         const email = document.getElementById("aEmail").value.trim().toLowerCase();
-        const password = document.getElementById("aPassword").value;
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         const uid = cred.user.uid;
         const franchiseId = `FRN-${Date.now().toString(36).toUpperCase().slice(-6)}`;
