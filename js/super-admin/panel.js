@@ -1,5 +1,5 @@
 import { api, db, storage, logout, requireRole } from './auth.js';
-import { collection, doc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { collection, doc, getDocs, updateDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { createProductImageEditor } from '../admin/product-images.js';
 
 const $ = (id) => document.getElementById(id);
@@ -108,7 +108,27 @@ async function loadProducts() {
   try {
     products = (await api('products')).products;
     renderFilters(); renderProducts();
-  } catch (error) { blankRow($('productRows'), 6, error.message); notice(error.message, true); }
+  } catch {
+    try {
+      const snap = await getDocs(collection(db, 'products'));
+      products = snap.docs.map((d) => {
+        const data = d.data();
+        const status = data.status || (data.active === false ? 'archived' : 'active');
+        return {
+          id: d.id,
+          ...data,
+          sellingPrice: data.sellingPrice ?? data.discountPrice ?? data.price ?? 0,
+          compareAtPrice: data.compareAtPrice ?? data.price ?? 0,
+          status
+        };
+      });
+      notice('');
+      renderFilters(); renderProducts();
+    } catch (error) {
+      blankRow($('productRows'), 6, error.message);
+      notice(error.message, true);
+    }
+  }
 }
 async function loadAudit() {
   try {
@@ -120,16 +140,36 @@ async function loadAudit() {
       cell(row, event.timestamp ? new Date(event.timestamp).toLocaleString() : '—');
       cell(row, event.actor); cell(row, event.action); cell(row, event.productName); cell(row, event.productId);
     }
-  } catch (error) { blankRow($('auditRows'), 5, error.message); }
+  } catch {
+    try {
+      const snap = await getDocs(collection(db, 'activityLogs'));
+      const body = $('auditRows'); body.replaceChildren();
+      if (snap.empty) { blankRow(body, 5, 'No Super Admin changes yet.'); return; }
+      for (const d of snap.docs) {
+        const event = d.data();
+        const row = body.insertRow();
+        const when = event.createdAt?.toDate ? event.createdAt.toDate().toLocaleString() : '—';
+        cell(row, when);
+        cell(row, event.actorEmail || '—'); cell(row, event.action || '—'); cell(row, event.detail || '—'); cell(row, event.targetId || d.id);
+      }
+    } catch (error) { blankRow($('auditRows'), 5, error.message); }
+  }
 }
 async function changeStatus(product, status) {
   const verb = status === 'archived' ? 'archive' : 'restore';
   if (!confirm(`${verb[0].toUpperCase()}${verb.slice(1)} “${product.name}”?`)) return;
   try {
-    await api(`product?id=${encodeURIComponent(product.id)}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ statusOnly: true, status })
-    });
+    try {
+      await api(`product?id=${encodeURIComponent(product.id)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ statusOnly: true, status })
+      });
+    } catch {
+      await updateDoc(doc(db, 'products', product.id), {
+        status,
+        active: status === 'active'
+      });
+    }
     notice(`Product ${status === 'archived' ? 'removed from the store' : 'restored'}.`);
     await Promise.all([loadProducts(), loadAudit()]);
   } catch (error) { notice(error.message, true); }
