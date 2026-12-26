@@ -12,7 +12,24 @@ export function getSuperAdminDatabase() {
   if (database) return database;
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!raw) throw new SuperAdminError('Admin service is not configured.', 503);
-  if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
+  let cleaned = String(raw).trim();
+  if ((cleaned.startsWith('"') && cleaned.endsWith('"')) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    try {
+      parsed = JSON.parse(cleaned.replace(/\r?\n/g, '\\n'));
+    } catch {
+      throw new SuperAdminError(`FIREBASE_SERVICE_ACCOUNT_JSON is invalid JSON (len=${cleaned.length}, starts="${cleaned.slice(0, 1)}", ends="${cleaned.slice(-1)}"). Re-paste the full serviceAccountKey.json in Vercel.`, 503);
+    }
+  }
+  if (parsed.private_key) {
+    parsed.private_key = String(parsed.private_key).replace(/\\n/g, '\n');
+  }
+  if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(parsed) });
   database = admin.firestore();
   return database;
 }

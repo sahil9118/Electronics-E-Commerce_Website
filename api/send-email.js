@@ -6,8 +6,8 @@ module.exports = async function handler(req, res) {
     await requireSuperAdmin(new Request('http://localhost/api/send-email', { headers: req.headers }));
   } catch (error) {
     const status = error.status === 403 ? 403 : error.status === 503 ? 503 : 401;
-    return res.status(status).json({ error: status === 503 ? 'Admin service is not configured.' :
-      status === 403 ? 'Super Admin access required.' : 'Sign in to continue.' });
+    return res.status(status).json({ error: error.message || (status === 503 ? 'Admin service is not configured.' :
+      status === 403 ? 'Super Admin access required.' : 'Sign in to continue.') });
   }
 
   const apiKey = process.env.BREVO_API_KEY;
@@ -28,8 +28,12 @@ module.exports = async function handler(req, res) {
         to: [{ email: to }], subject: subject.trim(), textContent: textContent.trim()
       })
     });
-    if (!response.ok) return res.status(502).json({ error: `Email provider rejected the message (${response.status}).` });
     const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return res.status(502).json({
+        error: data.message ? `Brevo (${response.status}): ${data.message}` : `Email provider rejected the message (${response.status}).`
+      });
+    }
     return res.status(200).json({ success: true, messageId: data.messageId || '' });
   } catch {
     return res.status(502).json({ error: 'Email service is temporarily unavailable.' });
