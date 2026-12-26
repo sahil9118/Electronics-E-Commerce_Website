@@ -2,11 +2,23 @@ import admin from 'firebase-admin';
 import { createOrder, OrderError } from '../server/order-service.mjs';
 
 let database;
+function parseServiceAccount(raw) {
+  let cleaned = String(raw || '').trim();
+  if ((cleaned.startsWith('"') && cleaned.endsWith('"')) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    return JSON.parse(cleaned.replace(/\r?\n/g, '\\n'));
+  }
+}
+
 function getDatabase() {
   if (database) return database;
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!raw) throw new OrderError('Checkout is temporarily unavailable. Please try again later.', 503);
-  const parsed = JSON.parse(raw.trim());
+  const parsed = parseServiceAccount(raw);
   if (parsed.private_key) {
     parsed.private_key = String(parsed.private_key).replace(/\\n/g, '\n');
   }
