@@ -85,7 +85,8 @@
     let stopOrderUpdates = null;
 
     function renderOrder(o) {
-      const paymentComplete = o.paymentStatus === "Paid";
+      const paymentDemoPaid = o.paymentStatus === "Paid (Demo)";
+      const paymentComplete = o.paymentStatus === "Paid" || paymentDemoPaid;
       const est = o.estimatedDelivery
         ? new Date(o.estimatedDelivery).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
         : "3–5 business days";
@@ -102,16 +103,16 @@
 
       card.innerHTML = `
         <div class="success-icon">✓</div>
-        <h1 style="font-size:1.65rem;color:#0F172A;margin-bottom:0.4rem;">${paymentComplete ? "Payment Complete" : "Order Placed Successfully!"}</h1>
+        <h1 style="font-size:1.65rem;color:#0F172A;margin-bottom:0.4rem;">${paymentDemoPaid ? "Payment Received (Demo)" : paymentComplete ? "Payment Complete" : "Order Placed Successfully!"}</h1>
         <p style="color:var(--text-muted);font-size:0.95rem;">
-          ${paymentComplete ? "Your payment has been verified. Your order details are shown below." : "Your order is placed. Payment is due when your order is delivered."}
+          ${paymentDemoPaid ? "TEST MODE: Your demo order has been saved to Firestore. No real money was charged." : paymentComplete ? "Your payment has been verified. Your order details are shown below." : "Your order is placed. Payment is due when your order is delivered."}
         </p>
 
         <div class="success-meta">
           <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Order ID</span><strong>${escapeHtml(o.orderId)}</strong></div>
           <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Total Amount</span><strong>₹${Number(o.totalAmount || 0).toLocaleString("en-IN")}</strong></div>
           <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Payment Method</span><strong>${escapeHtml(o.paymentMethod || "-")}</strong></div>
-          <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Payment Status</span><strong style="color:${paymentComplete ? "#16A34A" : "#B45309"};">${paymentComplete ? "Payment Complete" : escapeHtml(o.paymentStatus || "Pending")}</strong></div>
+          <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Payment Status</span><strong style="color:${paymentComplete ? "#16A34A" : "#B45309"};">${paymentDemoPaid ? "Paid (Demo)" : paymentComplete ? "Payment Complete" : escapeHtml(o.paymentStatus || "Pending")}</strong></div>
           <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Estimated Delivery</span><strong>${est}</strong></div>
           <div><span style="color:var(--text-muted);font-size:0.8rem;display:block;">Delivery Address</span><strong>${escapeHtml(o.address?.city)}, ${escapeHtml(o.address?.state)} - ${escapeHtml(o.address?.pincode)}</strong></div>
         </div>

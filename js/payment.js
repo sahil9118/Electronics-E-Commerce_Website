@@ -1,7 +1,6 @@
-import { db, functions } from "./firebase-config.js";
+import { db } from "./firebase-config.js";
 import { showToast } from "./navbar.js?v=20261221-6";
-import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
-import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 let isSubmitting = false;
 
@@ -68,6 +67,7 @@ function clearCheckoutAttemptId(userId) {
 
 async function saveDemoOrder({
   user,
+  items,
   address,
   totals,
   couponCode,
@@ -76,41 +76,66 @@ async function saveDemoOrder({
   txnRef,
   demoMeta = {}
 }) {
-  const payload = {
-    addressId: address.id,
-    couponCode: couponCode || "",
-    expectedTotal: totals.total,
-    idempotencyKey: getCheckoutAttemptId(user.uid),
-    ...(paymentMethod === "COD" ? {} : { paymentMethod, paymentStatus, txnRef, demoMeta })
-  };
   const isCod = paymentMethod === "COD";
-  const orderId = `ORD-${getCheckoutAttemptId(user.uid).slice(0, 18).toUpperCase()}`;
+  const attemptId = getCheckoutAttemptId(user.uid);
+  const orderId = `ORD-${attemptId.slice(0, 18).toUpperCase()}`;
+  const orderRef = doc(db, "orders", orderId);
+
+  // If a previous attempt already created this order, avoid re-writing (rules allow create only).
+  try {
+    const existing = await getDoc(orderRef);
+    if (existing.exists()) {
+      await setDoc(doc(db, "carts", user.uid), { items: [], updatedAt: serverTimestamp() });
+      return orderId;
+    }
+  } catch {
+    // Document does not exist yet or cannot be read before creation; proceed to create.
+  }
+
   const nowIso = new Date().toISOString();
-  const safeItems = (items || []).map((it) => ({
-    productId: it.productId || "",
-    name: String(it.name || "Product"),
-    price: Number(it.price || 0),
-    image: it.image || "",
-    quantity: Number(it.quantity || 1)
+  const safeAddress = {
+    id: String(address?.id || ""),
+    fullName: String(address?.fullName || user.displayName || "Customer"),
+    mobile: String(address?.mobile || ""),
+    street: String(address?.street || ""),
+    city: String(address?.city || ""),
+    state: String(address?.state || ""),
+    pincode: String(address?.pincode || "")
+  };
+  const safeItems = (Array.isArray(items) ? items : []).map((it) => ({
+    productId: String(it?.productId || ""),
+    name: String(it?.name || "Product"),
+    price: Number(it?.price || 0),
+    image: String(it?.image || ""),
+    quantity: Math.max(1, Number(it?.quantity || 1))
   }));
+  const finalTxnRef = isCod ? "" : String(txnRef || `TXN_DEMO_${Date.now()}`);
+  const safeDemoMeta = {};
+  if (!isCod && demoMeta && typeof demoMeta === "object") {
+    for (const [k, v] of Object.entries(demoMeta)) {
+      if (v !== undefined && v !== null) safeDemoMeta[k] = v;
+    }
+  }
+
   const demoOrderDoc = {
     orderId,
     userId: user.uid,
-    customerName: address.fullName || user.displayName || "Customer",
-    customerEmail: user.email || "",
-    customerMobile: address.mobile || "",
-    address,
+    customerName: safeAddress.fullName,
+    customerEmail: String(user.email || ""),
+    customerMobile: safeAddress.mobile,
+    address: safeAddress,
     items: safeItems,
-    subtotal: Number(totals.subtotal ?? totals.total ?? 0),
-    discount: Number(totals.discount || 0),
-    shipping: Number(totals.shipping || 0),
-    totalAmount: Number(totals.total || 0),
-    paymentMethod,
+    subtotal: Number(totals?.subtotal ?? totals?.total ?? 0),
+    discount: Number(totals?.discount || 0),
+    shipping: Number(totals?.shipping || 0),
+    totalAmount: Number(totals?.total || 0),
+    couponCode: String(couponCode || ""),
+    paymentMethod: String(paymentMethod || "RAZORPAY"),
     paymentStatus: isCod ? "Pending" : (paymentStatus === "Pending" ? "Pending" : "Paid (Demo)"),
-    paymentId: isCod ? "" : String(txnRef || `TXN_DEMO_${Date.now()}`),
-    transactionId: isCod ? "" : String(txnRef || `TXN_DEMO_${Date.now()}`),
+    paymentId: finalTxnRef,
+    transactionId: finalTxnRef,
     isDemo: true,
-    demoMeta: isCod ? {} : demoMeta,
+    demoMeta: safeDemoMeta,
     status: "Order Placed",
     trackingNumber: `ELM${orderId.slice(-8)}`,
     courierName: "ElectroMart Express",
@@ -125,7 +150,7 @@ async function saveDemoOrder({
     updatedAt: serverTimestamp()
   };
 
-  await setDoc(doc(db, "orders", orderId), demoOrderDoc);
+  await setDoc(orderRef, demoOrderDoc);
   await setDoc(doc(db, "carts", user.uid), { items: [], updatedAt: serverTimestamp() });
   return orderId;
 }
@@ -405,6 +430,7 @@ function openDemoPaymentModal({ user, items, address, totals, couponCode, paymen
     try {
       orderId = await saveDemoOrder({
         user,
+        items,
         address,
         totals,
         couponCode,
@@ -582,6 +608,7 @@ export async function processCheckoutPayment({ user, items, address, totals, cou
     if (paymentMethod === "COD") {
       const orderId = await saveDemoOrder({
         user,
+        items,
         address,
         totals,
         couponCode,
