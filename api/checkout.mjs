@@ -32,8 +32,8 @@ async function placeOrder(request) {
     if (error.code?.startsWith('auth/')) {
       return Response.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
     }
-    console.error('Checkout API failed:', error.code || error.name || 'unknown');
-    return Response.json({ error: 'Could not save your order. Please retry in a moment.' }, { status: 500 });
+    console.error('Checkout API failed:', error.code || error.name || 'unknown', error.message || '');
+    return Response.json({ error: `Could not save your order (${error.code || error.name || 'server_error'}). Please check Vercel logs or retry.` }, { status: 500 });
   }
 }
 
