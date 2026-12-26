@@ -9,8 +9,13 @@ function parseServiceAccount(raw) {
   }
   try {
     return JSON.parse(cleaned);
-  } catch {
-    return JSON.parse(cleaned.replace(/\r?\n/g, '\\n'));
+  } catch (e1) {
+    try {
+      return JSON.parse(cleaned.replace(/\r?\n/g, '\\n'));
+    } catch {
+      const hint = `len=${cleaned.length}, starts="${cleaned.slice(0, 1)}", ends="${cleaned.slice(-1)}"`;
+      throw new OrderError(`FIREBASE_SERVICE_ACCOUNT_JSON is invalid JSON (${hint}). Re-paste the complete serviceAccountKey.json in Vercel.`, 500);
+    }
   }
 }
 
