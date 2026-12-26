@@ -49,12 +49,129 @@
           </form>
         </div>
 
-        <!-- Step 2: Payment Method (removed) -->
-        <div class="checkout-card" id="paymentRemovedCard">
+        <!-- Step 2: Payment Method -->
+        <div class="checkout-card">
           <h2><span class="step-badge">2</span> Payment Method</h2>
-          <p style="font-size:0.92rem;color:var(--text-muted);margin:0.5rem 0 0;">
-            No payment methods are currently enabled on this website.
-          </p>
+          <div class="payment-methods-grid">
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="RAZORPAY" checked />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Razorpay Online Payment</strong>
+                <span>All-in-one secure gateway</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="UPI" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>UPI</strong>
+                <span>Google Pay, PhonePe, Paytm, BHIM</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="QR" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>QR Code Payment</strong>
+                <span>Dynamic Razorpay UPI QR</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="CREDIT_CARD" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Credit Card</strong>
+                <span>Visa, Mastercard, RuPay, Amex</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="DEBIT_CARD" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="15" x2="10" y2="15"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Debit Card</strong>
+                <span>All major Indian banks</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="NETBANKING" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M2 18h20M12 2 2 7h20L12 2z"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Net Banking</strong>
+                <span>SBI, HDFC, ICICI, Axis &amp; more</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="WALLET" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 13h2"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Mobile Wallets</strong>
+                <span>PhonePe, Paytm, Amazon Pay, Freecharge</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="EMI" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>EMI / No-Cost EMI</strong>
+                <span>Easy monthly installments</span>
+              </span>
+            </label>
+
+            <label class="payment-option">
+              <input type="radio" name="paymentMethod" value="COD" />
+              <span class="pay-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+              </span>
+              <span class="pay-info">
+                <strong>Cash on Delivery (COD)</strong>
+                <span>Pay with cash when order arrives</span>
+              </span>
+            </label>
+          </div>
+
+          <!-- Dynamic Razorpay QR Payment Section -->
+          <div id="qrPaymentSection" class="qr-payment-panel" style="display:none;">
+            <h3>Scan &amp; Pay with UPI QR</h3>
+            <p style="font-size:0.86rem;color:var(--text-muted);margin:0;">
+              A dynamic single-use QR code is generated securely by Razorpay for the exact payable amount.
+            </p>
+            <div class="upi-app-chips">
+              <span class="upi-chip">Google Pay</span>
+              <span class="upi-chip">PhonePe</span>
+              <span class="upi-chip">Paytm</span>
+              <span class="upi-chip">BHIM UPI</span>
+            </div>
+            <div id="qrDynamicBody">
+              <p style="font-size:0.86rem;color:var(--text-muted);margin:0.75rem 0;">
+                Click <strong>Generate QR &amp; Pay</strong> to create your verified Razorpay QR code.
+              </p>
+            </div>
+          </div>
+
           <div id="paymentErrorBox" class="qr-status-msg error" style="display:none;margin-top:1rem;"></div>
         </div>
       </div>
