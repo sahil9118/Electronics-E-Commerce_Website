@@ -83,8 +83,7 @@ service cloud.firestore {
     match /products/{productId} {
       allow read: if true;
       allow create: if isCatalogAdmin() || (
-        isFranchise()
-        && request.resource.data.franchiseId == request.auth.uid
+        isFranchise() && request.resource.data.franchiseId == request.auth.uid
       );
       allow update: if isCatalogAdmin()
         || (isFranchise() && resource.data.franchiseId == request.auth.uid && request.resource.data.franchiseId == request.auth.uid)
