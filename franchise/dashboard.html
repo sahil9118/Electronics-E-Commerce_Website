@@ -51,6 +51,7 @@
             <h2>+ Add Product to Franchise Catalog</h2>
             <p class="sa-muted">Products are saved to Firestore and linked to your Franchise ID.</p>
           </div>
+          <button type="button" id="seedStarterBtn" class="sa-secondary" style="white-space:nowrap;">+ Load 5 Starter Products</button>
         </div>
         <form id="addProductForm" class="sa-form">
           <div class="sa-form-grid">
@@ -167,6 +168,49 @@
     document.getElementById("sidebarLogoutBtn").addEventListener("click", franchiseLogout);
     document.getElementById("searchProducts").addEventListener("input", renderProducts);
     document.getElementById("filterCategory").addEventListener("change", renderProducts);
+
+    const STARTER_PRODUCTS = [
+      { name: "BenQ GV30 Portable LED Projector", category: "Televisions", brand: "BenQ", sku: "FRN-PRJ-GV30", price: 29990, stock: 6, image: "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=600&q=80", description: "Compact 720p portable projector with 135-degree angle, 2.1ch Bluetooth audio, and HDMI/USB-C input." },
+      { name: "Anker 3-in-1 Wireless Charging Cube", category: "Smartphones", brand: "Anker", sku: "FRN-WCH-ANK3", price: 9499, stock: 12, image: "https://images.unsplash.com/photo-1586816879360-004f5b0c51e5?w=600&q=80", description: "Foldable 15W wireless charging station for phone, smartwatch, and earbuds simultaneously." },
+      { name: "TP-Link Archer AX55 Wi-Fi 6 Router", category: "Gaming Accessories", brand: "TP-Link", sku: "FRN-RTR-AX55", price: 5999, stock: 10, image: "https://images.unsplash.com/photo-1606904825846-647eb07f5be2?w=600&q=80", description: "Dual-band AX3000 Gigabit Wi-Fi 6 router with OFDMA, 4 high-gain antennas, and low-latency gaming support." },
+      { name: "Wacom One Pen Drawing Tablet", category: "Gaming Accessories", brand: "Wacom", sku: "FRN-TAB-WCO1", price: 4499, stock: 8, image: "https://images.unsplash.com/photo-1585792180666-f7347c490ee2?w=600&q=80", description: "Compact pressure-sensitive creative pen tablet compatible with Windows, macOS, and Android." },
+      { name: "EZVIZ C6N Smart Wi-Fi Security Camera", category: "Cameras", brand: "EZVIZ", sku: "FRN-CAM-C6N", price: 2499, stock: 15, image: "https://images.unsplash.com/photo-1557324232-b8917d3c3dcb?w=600&q=80", description: "1080p pan/tilt indoor smart camera with night vision, motion tracking, two-way audio, and mobile alerts." }
+    ];
+
+    document.getElementById("seedStarterBtn").addEventListener("click", async () => {
+      if (!currentFranchise) return;
+      const btn = document.getElementById("seedStarterBtn");
+      btn.disabled = true;
+      btn.textContent = "Adding...";
+      try {
+        const existingNames = new Set(franchiseProducts.map((p) => String(p.name || "").toLowerCase()));
+        let added = 0;
+        for (const item of STARTER_PRODUCTS) {
+          if (existingNames.has(item.name.toLowerCase())) continue;
+          const docData = {
+            ...item,
+            discountPrice: item.price,
+            images: [item.image],
+            active: true,
+            status: "active",
+            rating: 4.6,
+            franchiseId: currentFranchise.id,
+            franchiseCode: currentFranchise.franchiseId || "",
+            createdAt: serverTimestamp()
+          };
+          const ref = await addDoc(collection(db, "products"), docData);
+          franchiseProducts.unshift({ id: ref.id, ...docData });
+          added++;
+        }
+        renderProducts();
+        showNotice(added > 0 ? `Added ${added} unique products to your franchise catalog!` : "All 5 starter products are already in your catalog.");
+      } catch (err) {
+        showNotice(err.message || "Failed to add starter products.", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "+ Load 5 Starter Products";
+      }
+    });
 
     document.getElementById("addProductForm").addEventListener("submit", async (e) => {
       e.preventDefault();
