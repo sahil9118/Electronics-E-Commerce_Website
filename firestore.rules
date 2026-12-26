@@ -114,8 +114,9 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdminArea('orders') || isDelivery()
         || (isFranchise() && resource.data.franchiseId == request.auth.uid));
-      // Orders are created by Cloud Functions after trusted price and stock checks.
-      allow create: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.isDemo == true;
       allow update: if (isAdminArea('orders')
         && !(request.resource.data.status == 'Cancelled' && resource.data.status != 'Cancelled')) || (
         isDelivery()

@@ -1,6 +1,7 @@
-import { functions } from "./firebase-config.js";
+import { db, functions } from "./firebase-config.js";
 import { showToast } from "./navbar.js?v=20261221-6";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 let isSubmitting = false;
 
@@ -82,24 +83,51 @@ async function saveDemoOrder({
     idempotencyKey: getCheckoutAttemptId(user.uid),
     ...(paymentMethod === "COD" ? {} : { paymentMethod, paymentStatus, txnRef, demoMeta })
   };
-  const response = await fetch('/api/checkout', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${await user.getIdToken()}`
-    },
-    body: JSON.stringify({ ...payload, paymentMethod })
-  });
-  if (response.status === 404 || !response.headers.get('content-type')?.includes('application/json')) {
-    // Keep Firebase Hosting deployments compatible when their callable backend is available.
-    const callable = httpsCallable(functions, paymentMethod === 'COD' ? 'placeCodOrder' : 'placeDemoOrder');
-    const result = await callable(payload);
-    return result.data.orderId;
-  }
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Could not save your order. Please retry.');
-  if (!result.orderId) throw new Error('Order confirmation was not returned. Please retry.');
-  return result.orderId;
+  const isCod = paymentMethod === "COD";
+  const orderId = `ORD-${getCheckoutAttemptId(user.uid).slice(0, 18).toUpperCase()}`;
+  const nowIso = new Date().toISOString();
+  const safeItems = (items || []).map((it) => ({
+    productId: it.productId || "",
+    name: String(it.name || "Product"),
+    price: Number(it.price || 0),
+    image: it.image || "",
+    quantity: Number(it.quantity || 1)
+  }));
+  const demoOrderDoc = {
+    orderId,
+    userId: user.uid,
+    customerName: address.fullName || user.displayName || "Customer",
+    customerEmail: user.email || "",
+    customerMobile: address.mobile || "",
+    address,
+    items: safeItems,
+    subtotal: Number(totals.subtotal ?? totals.total ?? 0),
+    discount: Number(totals.discount || 0),
+    shipping: Number(totals.shipping || 0),
+    totalAmount: Number(totals.total || 0),
+    paymentMethod,
+    paymentStatus: isCod ? "Pending" : (paymentStatus === "Pending" ? "Pending" : "Paid (Demo)"),
+    paymentId: isCod ? "" : String(txnRef || `TXN_DEMO_${Date.now()}`),
+    transactionId: isCod ? "" : String(txnRef || `TXN_DEMO_${Date.now()}`),
+    isDemo: true,
+    demoMeta: isCod ? {} : demoMeta,
+    status: "Order Placed",
+    trackingNumber: `ELM${orderId.slice(-8)}`,
+    courierName: "ElectroMart Express",
+    estimatedDelivery: new Date(Date.now() + 4 * 86400000).toISOString(),
+    statusHistory: [{
+      status: "Order Placed",
+      timestamp: nowIso,
+      location: "Online Store",
+      note: isCod ? "Cash on Delivery order placed." : "Demo payment completed."
+    }],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+
+  await setDoc(doc(db, "orders", orderId), demoOrderDoc);
+  await setDoc(doc(db, "carts", user.uid), { items: [], updatedAt: serverTimestamp() });
+  return orderId;
 }
 
 const BANKS = ["SBI", "HDFC Bank", "ICICI Bank", "Axis Bank", "Kotak Mahindra Bank", "Bank of Baroda"];
