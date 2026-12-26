@@ -62,8 +62,8 @@
         <div class="sa-section-head"><div><h2>All Franchises &amp; Performance</h2><p class="sa-muted">Activate, suspend, edit commission, or remove franchise accounts.</p></div></div>
         <div class="sa-table-scroll">
           <table>
-            <thead><tr><th>Franchise</th><th>Owner / Contact</th><th>Commission</th><th>Orders</th><th>Revenue</th><th>Status</th><th>Actions</th></tr></thead>
-            <tbody id="franchiseRows"><tr><td colspan="7">Loading…</td></tr></tbody>
+            <thead><tr><th>Franchise</th><th>Owner / Contact</th><th>Commission</th><th>Products</th><th>Orders</th><th>Revenue</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="franchiseRows"><tr><td colspan="8">Loading…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -78,6 +78,8 @@
     import { escapeHtml } from "../js/escape.js";
     const notice = document.getElementById("notice");
     let allOrders = [];
+    let allProducts = [];
+    let lastFranchiseDocs = [];
     let currentActor = null;
 
     function showNotice(msg, isError = false) {
@@ -99,6 +101,7 @@
       document.getElementById("franchiseRows").innerHTML = items.length
         ? items.map((f) => {
             const fOrders = allOrders.filter((o) => o.franchiseId === f.id && o.status !== "Cancelled");
+            const fProducts = allProducts.filter((p) => p.franchiseId === f.id || (f.franchiseId && p.franchiseCode === f.franchiseId));
             const fRev = fOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
             const badgeStyle = {
               active: "background:#dcfce7;color:#166534;",
@@ -116,6 +119,7 @@
                 <td><div style="display:flex;align-items:center;gap:0.6rem;"><img src="${franchiseLogoDataUrl(f, true)}" alt="${escapeHtml(f.franchiseName || "")}" style="width:40px;height:40px;border-radius:10px;flex:none;" /><div><strong>${escapeHtml(f.franchiseName || "")}</strong>${f.franchiseId ? ` <small style="color:#2563eb;">(${escapeHtml(f.franchiseId)})</small>` : ""}<br><small>${escapeHtml(f.address || "")}</small></div></div></td>
                 <td>${escapeHtml(f.ownerName || "")}<br><small>${escapeHtml(f.email || "")} • ${escapeHtml(f.mobile || "")}</small></td>
                 <td>${f.commissionPercent ?? 0}%</td>
+                <td><strong>${fProducts.length}</strong></td>
                 <td>${fOrders.length}</td>
                 <td>₹${fRev.toLocaleString("en-IN")}</td>
                 <td><span style="display:inline-block;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.78rem;font-weight:700;${badgeStyle}">${escapeHtml(f.status || "")}</span></td>
@@ -206,7 +210,14 @@
       document.documentElement.style.visibility = "visible";
       const oSnap = await getDocs(collection(db, "orders")).catch(() => ({ docs: [] }));
       allOrders = oSnap.docs.map((d) => d.data());
-      onSnapshot(collection(db, "franchises"), (snap) => render(snap.docs));
+      onSnapshot(collection(db, "products"), (snap) => {
+        allProducts = snap.docs.map((d) => d.data());
+        if (lastFranchiseDocs.length) render(lastFranchiseDocs);
+      });
+      onSnapshot(collection(db, "franchises"), (snap) => {
+        lastFranchiseDocs = snap.docs;
+        render(snap.docs);
+      });
     }
   </script>
 </body>
