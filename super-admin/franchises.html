@@ -72,7 +72,8 @@
 
   <script type="module">
     import { collection, onSnapshot, getDocs, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-    import { db, api, requireRole, logout } from "../js/super-admin/auth.js";
+    import { getIdTokenResult } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { db, api, currentUser, logout } from "../js/super-admin/auth.js";
     import { escapeHtml } from "../js/escape.js";
     const notice = document.getElementById("notice");
     let allOrders = [];
@@ -186,8 +187,19 @@
 
     document.getElementById("logout").addEventListener("click", logout);
 
-    const user = await requireRole();
-    if (user) {
+    const existing = await currentUser();
+    let user = null;
+    if (existing) {
+      try {
+        const token = await getIdTokenResult(existing, true);
+        if (token.claims.role === "super_admin" || token.claims.admin === true) {
+          user = existing;
+        }
+      } catch { user = null; }
+    }
+    if (!user) {
+      location.replace("/admin/login.html?denied=1");
+    } else {
       currentActor = user;
       document.getElementById("actorEmail").textContent = user.email;
       document.documentElement.style.visibility = "visible";
