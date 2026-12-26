@@ -74,6 +74,7 @@
     import { collection, onSnapshot, getDocs, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
     import { getIdTokenResult } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import { db, api, currentUser, logout } from "../js/super-admin/auth.js";
+    import { franchiseLogoDataUrl } from "../js/franchise/logo-generator.js";
     import { escapeHtml } from "../js/escape.js";
     const notice = document.getElementById("notice");
     let allOrders = [];
@@ -112,7 +113,7 @@
               : `<button type="button" class="sa-secondary" onclick="window.setFStatus('${f.id}','${f.status === "active" ? "suspended" : "active"}')">${f.status === "active" ? "Suspend" : "Activate"}</button>`;
             return `
               <tr>
-                <td><strong>${escapeHtml(f.franchiseName || "")}</strong>${f.franchiseId ? ` <small style="color:#2563eb;">(${escapeHtml(f.franchiseId)})</small>` : ""}<br><small>${escapeHtml(f.address || "")}</small></td>
+                <td><div style="display:flex;align-items:center;gap:0.6rem;"><img src="${franchiseLogoDataUrl(f, true)}" alt="${escapeHtml(f.franchiseName || "")}" style="width:40px;height:40px;border-radius:10px;flex:none;" /><div><strong>${escapeHtml(f.franchiseName || "")}</strong>${f.franchiseId ? ` <small style="color:#2563eb;">(${escapeHtml(f.franchiseId)})</small>` : ""}<br><small>${escapeHtml(f.address || "")}</small></div></div></td>
                 <td>${escapeHtml(f.ownerName || "")}<br><small>${escapeHtml(f.email || "")} • ${escapeHtml(f.mobile || "")}</small></td>
                 <td>${f.commissionPercent ?? 0}%</td>
                 <td>${fOrders.length}</td>

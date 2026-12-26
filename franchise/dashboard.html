@@ -10,7 +10,7 @@
   <div class="sa-app">
     <aside class="sa-sidebar">
       <a href="dashboard.html" class="sa-brand" style="padding:0.2rem 0.1rem;">
-        <img src="../assets/electromart-franchise-logo.svg" alt="ElectroMart Franchise" style="width:100%;max-width:198px;height:auto;display:block;" />
+        <img id="franchiseSidebarLogo" src="../assets/electromart-franchise-logo.svg" alt="ElectroMart Franchise" style="width:100%;max-width:198px;height:auto;display:block;" />
       </a>
       <nav aria-label="Franchise">
         <a href="#overview">Overview</a>
@@ -120,6 +120,7 @@
   </div>
   <script type="module">
     import { db, requireFranchise, franchiseLogout } from "../js/franchise/auth.js";
+    import { franchiseLogoDataUrl } from "../js/franchise/logo-generator.js";
     import { escapeHtml } from "../js/escape.js";
     import { collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -214,6 +215,11 @@
 
     requireFranchise(async (user, franchise) => {
       currentFranchise = franchise;
+      const logoEl = document.getElementById("franchiseSidebarLogo");
+      if (logoEl) {
+        logoEl.src = franchiseLogoDataUrl(franchise, false);
+        logoEl.alt = `${franchise.franchiseName || "ElectroMart"} Logo`;
+      }
       document.getElementById("franchiseTitle").textContent = franchise.franchiseName || "My Franchise";
       document.getElementById("franchiseEmail").textContent = user.email || "";
       document.getElementById("franchiseMeta").textContent = `${franchise.franchiseId || ""} • ${franchise.address || ""}`.replace(/^ • | • $/g, "");
