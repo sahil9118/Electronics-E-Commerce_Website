@@ -51,7 +51,7 @@
             <h2>+ Add Product to Franchise Catalog</h2>
             <p class="sa-muted">Products are saved to Firestore and linked to your Franchise ID.</p>
           </div>
-          <button type="button" id="seedStarterBtn" class="sa-secondary" style="white-space:nowrap;">+ Load 5 Starter Products</button>
+          <button type="button" id="seedStarterBtn" class="sa-secondary" style="white-space:nowrap;">Load Starter Products</button>
         </div>
         <form id="addProductForm" class="sa-form">
           <div class="sa-form-grid">
@@ -170,11 +170,12 @@
     document.getElementById("filterCategory").addEventListener("change", renderProducts);
 
     const STARTER_PRODUCTS = [
-      { name: "BenQ GV30 Portable LED Projector", category: "Televisions", brand: "BenQ", sku: "FRN-PRJ-GV30", price: 29990, stock: 6, image: "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=600&q=80", description: "Compact 720p portable projector with 135-degree angle, 2.1ch Bluetooth audio, and HDMI/USB-C input." },
-      { name: "Anker 3-in-1 Wireless Charging Cube", category: "Smartphones", brand: "Anker", sku: "FRN-WCH-ANK3", price: 9499, stock: 12, image: "https://images.unsplash.com/photo-1586816879360-004f5b0c51e5?w=600&q=80", description: "Foldable 15W wireless charging station for phone, smartwatch, and earbuds simultaneously." },
-      { name: "TP-Link Archer AX55 Wi-Fi 6 Router", category: "Gaming Accessories", brand: "TP-Link", sku: "FRN-RTR-AX55", price: 5999, stock: 10, image: "https://images.unsplash.com/photo-1606904825846-647eb07f5be2?w=600&q=80", description: "Dual-band AX3000 Gigabit Wi-Fi 6 router with OFDMA, 4 high-gain antennas, and low-latency gaming support." },
-      { name: "Wacom One Pen Drawing Tablet", category: "Gaming Accessories", brand: "Wacom", sku: "FRN-TAB-WCO1", price: 4499, stock: 8, image: "https://images.unsplash.com/photo-1585792180666-f7347c490ee2?w=600&q=80", description: "Compact pressure-sensitive creative pen tablet compatible with Windows, macOS, and Android." },
-      { name: "EZVIZ C6N Smart Wi-Fi Security Camera", category: "Cameras", brand: "EZVIZ", sku: "FRN-CAM-C6N", price: 2499, stock: 15, image: "https://images.unsplash.com/photo-1557324232-b8917d3c3dcb?w=600&q=80", description: "1080p pan/tilt indoor smart camera with night vision, motion tracking, two-way audio, and mobile alerts." }
+      { name: "OnePlus 13R 5G (256GB)", category: "Smartphones", brand: "OnePlus", sku: "FRN-OP13R-256", price: 42999, stock: 10, image: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=600&q=80", description: "6.78\" AMOLED 120Hz, 12GB RAM, 6000mAh" },
+      { name: "HP Pavilion 14 Laptop", category: "Laptops", brand: "HP", sku: "FRN-HPPAV-14", price: 62990, stock: 7, image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600&q=80", description: "14\" FHD, Intel Core i5, 16GB RAM, 512GB SSD" },
+      { name: "boAt Airdopes 141", category: "Headphones", brand: "boAt", sku: "FRN-BOAT-141", price: 1299, stock: 25, image: "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=600&q=80", description: "Bluetooth earbuds, long battery life, fast charging" },
+      { name: "LG 43\" 4K Smart TV", category: "Televisions", brand: "LG", sku: "FRN-LG43-4K", price: 30990, stock: 6, image: "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=600&q=80", description: "4K Ultra HD, webOS, built-in Wi-Fi" },
+      { name: "Noise ColorFit Pro 5", category: "Smart Watches", brand: "Noise", sku: "FRN-NOISE-P5", price: 3999, stock: 20, image: "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=600&q=80", description: "AMOLED, Bluetooth calling, health tracking" },
+      { name: "Canon EOS R50", category: "Cameras", brand: "Canon", sku: "FRN-CAN-R50", price: 67990, stock: 4, image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=600&q=80", description: "24.2MP mirrorless, 4K video, Wi-Fi and Bluetooth" }
     ];
 
     document.getElementById("seedStarterBtn").addEventListener("click", async () => {
@@ -203,12 +204,12 @@
           added++;
         }
         renderProducts();
-        showNotice(added > 0 ? `Added ${added} unique products to your franchise catalog!` : "All 5 starter products are already in your catalog.");
+        showNotice(added > 0 ? `Added ${added} starter products to your franchise catalog!` : "All 6 starter products are already in your catalog.");
       } catch (err) {
         showNotice(err.message || "Failed to add starter products.", true);
       } finally {
         btn.disabled = false;
-        btn.textContent = "+ Load 5 Starter Products";
+        btn.textContent = "Load Starter Products";
       }
     });
 
