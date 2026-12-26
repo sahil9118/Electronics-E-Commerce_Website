@@ -50,8 +50,29 @@
 
       <section id="products" class="sa-panel">
         <div class="sa-section-head">
-          <div><h2>Franchise Catalog</h2><p class="sa-muted">Assigned products and pricing for your store.</p></div>
+          <div><h2>Franchise Catalog</h2><p class="sa-muted">Add and manage products exclusive to your franchise store.</p></div>
         </div>
+        <form id="franchiseProductForm" class="sa-form" style="margin-bottom:1.25rem;padding-bottom:1.25rem;border-bottom:1px solid #e2e8f0;">
+          <div class="sa-form-grid">
+            <label>Product Name<input id="fpName" required placeholder="e.g. Marshall Emberton II Speaker" /></label>
+            <label>Category<select id="fpCategory" required>
+              <option value="Smartphones">Smartphones</option>
+              <option value="Laptops">Laptops</option>
+              <option value="Smart Watches">Smart Watches</option>
+              <option value="Headphones">Headphones</option>
+              <option value="Televisions">Televisions</option>
+              <option value="Cameras">Cameras</option>
+              <option value="Gaming Accessories">Gaming Accessories</option>
+              <option value="Speakers">Speakers</option>
+            </select></label>
+            <label>Brand<input id="fpBrand" required placeholder="e.g. Marshall" /></label>
+            <label>Price (₹)<input id="fpPrice" type="number" min="1" required placeholder="14999" /></label>
+            <label>Stock<input id="fpStock" type="number" min="0" required placeholder="10" /></label>
+            <label>Image URL<input id="fpImage" type="url" placeholder="https://..." /></label>
+          </div>
+          <div class="sa-form-actions"><button type="submit" id="fpSaveBtn" class="sa-primary">+ Add Product</button></div>
+          <p id="fpMsg" class="sa-message" hidden></p>
+        </form>
         <div class="sa-table-scroll">
           <table>
             <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th></tr></thead>
@@ -64,7 +85,7 @@
   <script type="module">
     import { db, requireFranchise, franchiseLogout } from "../js/franchise/auth.js";
     import { escapeHtml } from "../js/escape.js";
-    import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     document.getElementById("logoutBtn").addEventListener("click", franchiseLogout);
 
@@ -93,6 +114,56 @@
         ? `<tr><td colspan="4">Could not load assigned orders. Please retry.</td></tr>` : orders.length
         ? orders.map((o) => `<tr><td><strong>${escapeHtml(o.orderId || "")}</strong></td><td>${escapeHtml(o.customerName || "-")}</td><td>₹${Number(o.totalAmount || 0).toLocaleString("en-IN")}</td><td>${escapeHtml(o.status || "-")}</td></tr>`).join("")
         : `<tr><td colspan="4">No orders assigned to this franchise yet.</td></tr>`;
+
+      const fpForm = document.getElementById("franchiseProductForm");
+      const fpMsg = document.getElementById("fpMsg");
+      if (fpForm) {
+        fpForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const btn = document.getElementById("fpSaveBtn");
+          btn.disabled = true;
+          btn.textContent = "Adding...";
+          fpMsg.hidden = true;
+          try {
+            const name = document.getElementById("fpName").value.trim();
+            const price = Number(document.getElementById("fpPrice").value);
+            const img = document.getElementById("fpImage").value.trim();
+            const newProduct = {
+              name,
+              category: document.getElementById("fpCategory").value,
+              brand: document.getElementById("fpBrand").value.trim(),
+              price,
+              discountPrice: price,
+              sellingPrice: price,
+              stock: Number(document.getElementById("fpStock").value || 0),
+              images: img ? [img] : [],
+              image: img,
+              franchiseId: franchise.id,
+              franchiseName: franchise.franchiseName || "",
+              active: true,
+              status: "active",
+              createdAt: serverTimestamp()
+            };
+            await addDoc(collection(db, "products"), newProduct);
+            fpMsg.className = "sa-message";
+            fpMsg.textContent = `Product "${name}" added to your franchise catalog!`;
+            fpMsg.hidden = false;
+            fpForm.reset();
+            const row = document.createElement("tr");
+            row.innerHTML = `<td><strong>${escapeHtml(name)}</strong></td><td>${escapeHtml(newProduct.category)}</td><td>₹${price.toLocaleString("en-IN")}</td><td>${newProduct.stock}</td>`;
+            const tbody = document.getElementById("productRows");
+            if (tbody.textContent.includes("No products")) tbody.innerHTML = "";
+            tbody.prepend(row);
+          } catch (err) {
+            fpMsg.className = "sa-message error";
+            fpMsg.textContent = err.message || "Could not add product.";
+            fpMsg.hidden = false;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "+ Add Product";
+          }
+        });
+      }
 
       const products = pSnap.docs.map((d) => d.data()).filter((p) => p.franchiseId === franchise.id);
       document.getElementById("productRows").innerHTML = productsResult.status !== "fulfilled"

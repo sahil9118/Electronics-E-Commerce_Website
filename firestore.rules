@@ -82,9 +82,13 @@ service cloud.firestore {
 
     match /products/{productId} {
       allow read: if true;
-      allow create: if isCatalogAdmin();
-      allow update: if isCatalogAdmin() || (isAdminArea('inventory')
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
+      allow create: if isCatalogAdmin() || (
+        isFranchise()
+        && request.resource.data.franchiseId == request.auth.uid
+      );
+      allow update: if isCatalogAdmin()
+        || (isFranchise() && resource.data.franchiseId == request.auth.uid && request.resource.data.franchiseId == request.auth.uid)
+        || (isAdminArea('inventory') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
       allow delete: if false;
     }
 
