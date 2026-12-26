@@ -4,10 +4,14 @@ import { createOrder, OrderError } from '../server/order-service.mjs';
 let database;
 function getDatabase() {
   if (database) return database;
-  const credentials = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (!credentials) throw new OrderError('Checkout is temporarily unavailable. Please try again later.', 503);
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!raw) throw new OrderError('Checkout is temporarily unavailable. Please try again later.', 503);
+  const parsed = JSON.parse(raw.trim());
+  if (parsed.private_key) {
+    parsed.private_key = String(parsed.private_key).replace(/\\n/g, '\n');
+  }
   if (!admin.apps.length) {
-    admin.initializeApp({ credential: admin.credential.cert(JSON.parse(credentials)) });
+    admin.initializeApp({ credential: admin.credential.cert(parsed) });
   }
   database = admin.firestore();
   return database;
