@@ -1,5 +1,5 @@
 import { api, db, storage, logout, requireRole } from './auth.js';
-import { collection, doc, getDocs, updateDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { collection, doc, getDocs, setDoc, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { createProductImageEditor } from '../admin/product-images.js';
 
 const $ = (id) => document.getElementById(id);
@@ -219,10 +219,27 @@ async function saveProduct(event) {
   try {
     const payload = { ...formPayload(), ...await imageEditor.uploadAll(pendingId) };
     if (!editingId) payload.productId = pendingId;
-    await api(editingId ? `product?id=${encodeURIComponent(editingId)}` : 'products', {
-      method: editingId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    try {
+      await api(editingId ? `product?id=${encodeURIComponent(editingId)}` : 'products', {
+        method: editingId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch {
+      const targetId = editingId || pendingId;
+      const images = [payload.frontImageUrl, ...(payload.galleryImageUrls || [])].filter(Boolean);
+      const docData = {
+        ...payload,
+        price: payload.compareAtPrice > 0 ? payload.compareAtPrice : payload.sellingPrice,
+        discountPrice: payload.sellingPrice,
+        images,
+        image: images[0] || '',
+        active: payload.status === 'active',
+        updatedAt: serverTimestamp(),
+        ...(!editingId ? { createdAt: serverTimestamp() } : {})
+      };
+      if (editingId) await updateDoc(doc(db, 'products', targetId), docData);
+      else await setDoc(doc(db, 'products', targetId), docData);
+    }
     closeEditor(); notice('Product saved. Storefront listeners will update automatically.');
     await Promise.all([loadProducts(), loadAudit()]);
   } catch (error) { notice(error.message, true); }
@@ -245,7 +262,12 @@ async function start() {
   form.elements.name.addEventListener('input', () => { if (!slugTouched) form.elements.slug.value = slugify(form.elements.name.value); });
   form.elements.slug.addEventListener('input', () => { slugTouched = true; });
   form.addEventListener('submit', saveProduct);
-  try { categories = (await api('categories')).categories; } catch (error) { notice(error.message, true); }
+  try { categories = (await api('categories')).categories; } catch {
+    try {
+      const cSnap = await getDocs(collection(db, 'categories'));
+      categories = cSnap.docs.map((d) => d.data().name || d.id).filter(Boolean);
+    } catch { categories = []; }
+  }
   await Promise.all([loadProducts(), loadAudit()]);
 }
 start();
