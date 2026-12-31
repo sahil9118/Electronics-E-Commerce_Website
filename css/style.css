@@ -780,8 +780,27 @@ img {
 .qv-dialog { position: relative; width: min(650px,100%); max-height: min(85vh,850px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid #dbe5f2; border-radius: 22px; background: #fff; box-shadow: 0 28px 80px rgba(5,15,35,.3); outline: 0; }
 .qv-close { position: sticky; top: 12px; z-index: 3; float: right; width: 38px; height: 38px; margin: 12px 12px -50px 0; border: 1px solid #dbe5f2; border-radius: 50%; background: #fff; color: #142039; font-size: 1.5rem; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.12); }
 .qv-gallery { padding: 18px 18px 0; }
-.qv-image-stage { position: relative; display: grid; place-items: center; height: min(42vh,340px); border-radius: 15px; background: #f4f7fb; overflow: hidden; }
-.qv-main-image { width: 100%; height: 100%; object-fit: contain; user-select: none; }
+.qv-image-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(220px, 38vh, 340px);
+  padding: 12px;
+  border-radius: 15px;
+  background: #f4f7fb;
+  overflow: hidden;
+}
+.qv-main-image {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  border-radius: 10px;
+  user-select: none;
+}
 .qv-arrow { position: absolute; top: 50%; translate: 0 -50%; width: 36px; height: 36px; border: 1px solid #dbe5f2; border-radius: 50%; background: rgba(255,255,255,.94); color: #142039; font-size: 1.7rem; line-height: 1; cursor: pointer; }
 .qv-prev { left: 10px; } .qv-next { right: 10px; }
 .qv-dots { display: flex; justify-content: center; gap: 7px; margin: 11px 0; }
