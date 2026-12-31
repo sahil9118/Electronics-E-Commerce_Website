@@ -1,5 +1,12 @@
 import { auth, db } from "./firebase-config.js";
 import { escapeHtml } from "./escape.js";
+import {
+  franchiseBadgeHtml,
+  renderCardInfoAndReviews,
+  initProductReviewsModal,
+  computeReviewStats,
+  getReviewsForProduct
+} from "./product-info-reviews.js?v=20261231-rv1";
 import { initQuickView } from "./quick-view.js?v=20261221-motion1";
 import { showToast } from "./navbar.js?v=20261221-7";
 import {
@@ -73,7 +80,7 @@ function createProductCard(product) {
   const hasDiscount = discountPrice > 0 && discountPrice < price;
   const finalPrice = hasDiscount ? discountPrice : price;
   const discountPct = hasDiscount ? Math.round(((price - discountPrice) / price) * 100) : 0;
-  const rating = product.rating ? Number(product.rating).toFixed(1) : "4.5";
+  const revStats = computeReviewStats(getReviewsForProduct(product.id));
   const imgUrl = (Array.isArray(product.images) && product.images[0]) || product.image || FALLBACK_IMG;
   const stock = Number(product.stock ?? 0);
   const badgeText = hasDiscount
@@ -90,18 +97,21 @@ function createProductCard(product) {
       <a href="product-details.html?id=${encodeURIComponent(product.id)}" class="product-img-wrap" draggable="false">
         <img src="${escapeHtml(imgUrl)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(product.imageAlt || product.name)}" loading="lazy" draggable="false" />
       </a>
-      <div class="product-brand">${escapeHtml(product.brand || product.category || "Electronics")}</div>
+      <div class="product-brand" style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+        <span>${escapeHtml(product.brand || product.category || "Electronics")}</span>
+        ${franchiseBadgeHtml(product)}
+      </div>
       <a href="product-details.html?id=${encodeURIComponent(product.id)}" class="product-title" draggable="false">${escapeHtml(product.name)}</a>
-      <span class="product-rating">${rating} ★</span>
       <div class="product-price-row">
         <span class="price-current">₹${finalPrice.toLocaleString("en-IN")}</span>
         ${hasDiscount ? `<span class="price-original">₹${price.toLocaleString("en-IN")}</span><span class="price-off">${discountPct}% off</span>` : ""}
       </div>
-      <div style="font-size:0.8rem;font-weight:700;color:${stock > 0 ? "var(--success)" : "var(--danger)"};">${stock > 0 ? `${stock} in stock` : "Out of Stock"}</div>
-      <div class="product-actions">
+      ${revStats.total > 0 ? `<span class="product-rating">${revStats.average.toFixed(1)} ★</span>` : ""}
+      <div class="product-actions" style="margin-top:0.45rem;">
         <button type="button" class="btn btn-accent" data-add-product="${escapeHtml(product.id)}" ${stock <= 0 ? "disabled" : ""}>${stock <= 0 ? "Out of Stock" : "Add to Cart"}</button>
         <a href="product-details.html?id=${encodeURIComponent(product.id)}" class="btn btn-outline" draggable="false">View</a>
       </div>
+      ${renderCardInfoAndReviews(product)}
       <button type="button" class="quick-view-trigger" data-quick-view="${escapeHtml(product.id)}" aria-label="Quick view ${escapeHtml(product.name)}">Quick view</button>
     </div>
   `;
@@ -162,6 +172,7 @@ document.addEventListener("click", (event) => {
 });
 
 initQuickView((id) => productMap[id]);
+initProductReviewsModal((id) => productMap[id]);
 
 async function loadHomeData() {
   // Load Categories
@@ -201,6 +212,15 @@ async function loadHomeData() {
       latestGrid.innerHTML = allProducts.slice(0, 8).map(createProductCard).join("");
     }
 
+    // Franchise Partner Products Showcase
+    const franchiseItems = allProducts.filter((p) => p.franchiseId || p.franchiseCode);
+    const franchiseSec = document.getElementById("franchiseProductsSection");
+    const franchiseGrid = document.getElementById("franchiseProductsGrid");
+    if (franchiseSec && franchiseGrid && franchiseItems.length > 0) {
+      franchiseGrid.innerHTML = franchiseItems.map(createProductCard).join("");
+      franchiseSec.style.display = "block";
+    }
+
     // Category Showcase Sections
     const renderShowcase = (sectionId, gridId, filterFn) => {
       const items = allProducts.filter(filterFn).slice(0, 7);
@@ -221,7 +241,22 @@ async function loadHomeData() {
       (p.category || "").toLowerCase().includes("laptop") || (p.category || "").toLowerCase().includes("computer")
     );
     renderShowcase("audioSection", "audioGrid", (p) =>
-      ["headphone", "earbud", "speaker", "audio"].some((k) => (p.category || "").toLowerCase().includes(k))
+      ["headphone", "earbud", "audio"].some((k) => (p.category || "").toLowerCase().includes(k))
+    );
+    renderShowcase("watchesSection", "watchesGrid", (p) =>
+      (p.category || "").toLowerCase().includes("watch")
+    );
+    renderShowcase("gamingSection", "gamingGrid", (p) =>
+      (p.category || "").toLowerCase().includes("gaming")
+    );
+    renderShowcase("tvsSection", "tvsGrid", (p) =>
+      (p.category || "").toLowerCase().includes("television") || (p.category || "").toLowerCase() === "tv"
+    );
+    renderShowcase("camerasSection", "camerasGrid", (p) =>
+      (p.category || "").toLowerCase().includes("camera")
+    );
+    renderShowcase("speakersSection", "speakersGrid", (p) =>
+      (p.category || "").toLowerCase().includes("speaker")
     );
 
     // Recently Viewed Products

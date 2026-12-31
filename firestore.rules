@@ -146,10 +146,192 @@ service cloud.firestore {
       allow write: if isAdminArea('orders');
     }
 
+    // ===============================================================
+    // Assumed Data Model — Collection: reviews
+    // Document ID: {productId}__{userId} (deterministic, one review per product per customer)
+    // Fields:
+    //   - productId: string (required, 1..120 chars, immutable)
+    //   - productName: string (optional, <= 200 chars, immutable by owner)
+    //   - userId: string (required, == request.auth.uid, immutable)
+    //   - userName: string (required, 1..80 chars)
+    //   - rating: int (required, 1..5)
+    //   - title: string (optional, <= 120 chars)
+    //   - comment: string (required, 1..2000 chars)
+    //   - verifiedPurchase: bool (required; if true, verifiedOrderId must reference non-Cancelled order owned by user)
+    //   - verifiedOrderId: string | null (optional; required non-empty order ID when verifiedPurchase == true, empty/null/omitted when false)
+    //   - hidden: bool (required on create: false; admin-only update)
+    //   - helpfulCount: int (required on create: 0; updated only via helpful vote toggle +/- 1)
+    //   - helpfulBy: list (required on create: []; updated only by adding/removing request.auth.uid)
+    //   - reportCount: int (required on create: 0; +1 via report submission, moderated by admin)
+    //   - reportedBy: list (required on create: []; +request.auth.uid via report submission, moderated by admin)
+    //   - flagged: bool (required on create: false; true via report submission, moderated by admin)
+    //   - demo: bool (required on create: false; immutable)
+    //   - createdAt: timestamp (optional, <= request.time, immutable)
+    //   - updatedAt: timestamp (optional, <= request.time)
+    // Update-only moderation/report fields:
+    //   - lastReportReason: string (optional, <= 300 chars; report submission only)
+    //   - moderationNote: string (optional, <= 500 chars; admin only)
+    //   - moderatedBy: string (optional, <= 128 chars; admin only)
+    //   - moderatedAt: timestamp (optional, <= request.time; admin only)
+    // ===============================================================
     match /reviews/{reviewId} {
-      allow read: if true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isAdminArea('reviews') || (isSignedIn() && resource.data.userId == request.auth.uid);
+      function isValidOptionalTimestamp(data, field) {
+        return !(field in data) || (data[field] is timestamp && data[field] <= request.time);
+      }
+
+      function isValidVerifiedPurchase(data) {
+        return data.verifiedPurchase is bool && (
+          (data.verifiedPurchase == true
+            && 'verifiedOrderId' in data
+            && data.verifiedOrderId is string
+            && data.verifiedOrderId.size() > 0
+            && data.verifiedOrderId.size() <= 120
+            && data.verifiedOrderId.matches('^[^/]+$')
+            && exists(/databases/$(database)/documents/orders/$(data.verifiedOrderId))
+            && get(/databases/$(database)/documents/orders/$(data.verifiedOrderId)).data.userId == request.auth.uid
+            && get(/databases/$(database)/documents/orders/$(data.verifiedOrderId)).data.status != 'Cancelled')
+          ||
+          (data.verifiedPurchase == false
+            && (!('verifiedOrderId' in data)
+              || data.verifiedOrderId == null
+              || data.verifiedOrderId == ''))
+        );
+      }
+
+      function isValidReviewContent(data) {
+        return data.userName is string
+          && data.userName.size() > 0
+          && data.userName.size() <= 80
+          && data.rating is int
+          && data.rating >= 1
+          && data.rating <= 5
+          && (!('title' in data) || (data.title is string && data.title.size() <= 120))
+          && data.comment is string
+          && data.comment.size() > 0
+          && data.comment.size() <= 2000
+          && isValidVerifiedPurchase(data)
+          && isValidOptionalTimestamp(data, 'updatedAt');
+      }
+
+      function isValidReviewCreate() {
+        let data = request.resource.data;
+        return isSignedIn()
+          && data.keys().hasOnly([
+            'productId', 'productName', 'userId', 'userName', 'rating', 'title',
+            'comment', 'verifiedPurchase', 'verifiedOrderId', 'hidden',
+            'helpfulCount', 'helpfulBy', 'reportCount', 'reportedBy',
+            'flagged', 'demo', 'createdAt', 'updatedAt'
+          ])
+          && data.productId is string
+          && data.productId.size() > 0
+          && data.productId.size() <= 120
+          && (!('productName' in data) || (data.productName is string && data.productName.size() <= 200))
+          && data.userId is string
+          && data.userId == request.auth.uid
+          && reviewId == data.productId + '__' + request.auth.uid
+          && isValidReviewContent(data)
+          && data.hidden is bool && data.hidden == false
+          && data.helpfulCount is int && data.helpfulCount == 0
+          && data.helpfulBy is list && data.helpfulBy.size() == 0
+          && data.reportCount is int && data.reportCount == 0
+          && data.reportedBy is list && data.reportedBy.size() == 0
+          && data.flagged is bool && data.flagged == false
+          && data.demo is bool && data.demo == false
+          && isValidOptionalTimestamp(data, 'createdAt');
+      }
+
+      function isValidAdminReviewUpdate() {
+        let data = request.resource.data;
+        return isAdminArea('reviews')
+          && data.diff(resource.data).affectedKeys().hasOnly([
+            'hidden', 'flagged', 'reportCount', 'reportedBy',
+            'moderationNote', 'moderatedBy', 'moderatedAt', 'updatedAt'
+          ])
+          && (!('hidden' in data) || data.hidden is bool)
+          && (!('flagged' in data) || data.flagged is bool)
+          && (!('reportCount' in data) || (data.reportCount is int && data.reportCount >= 0))
+          && (!('reportedBy' in data) || (data.reportedBy is list && data.reportedBy.size() <= 1000))
+          && (!('moderationNote' in data) || (data.moderationNote is string && data.moderationNote.size() <= 500))
+          && (!('moderatedBy' in data) || (data.moderatedBy is string && data.moderatedBy.size() <= 128))
+          && isValidOptionalTimestamp(data, 'moderatedAt')
+          && isValidOptionalTimestamp(data, 'updatedAt');
+      }
+
+      function isValidOwnerReviewUpdate() {
+        let data = request.resource.data;
+        return isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && data.diff(resource.data).affectedKeys().hasOnly([
+            'rating', 'title', 'comment', 'userName',
+            'verifiedPurchase', 'verifiedOrderId', 'updatedAt'
+          ])
+          && isValidReviewContent(data);
+      }
+
+      function isValidHelpfulToggle() {
+        let prevBy = resource.data.get('helpfulBy', []);
+        let nextBy = request.resource.data.helpfulBy;
+        let prevCount = resource.data.get('helpfulCount', 0);
+        let nextCount = request.resource.data.helpfulCount;
+        return isSignedIn()
+          && resource.data.get('hidden', false) == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['helpfulBy', 'helpfulCount'])
+          && nextBy is list
+          && nextBy.size() <= 5000
+          && nextCount is int
+          && (
+            (!(request.auth.uid in prevBy)
+              && (request.auth.uid in nextBy)
+              && nextBy.size() == prevBy.size() + 1
+              && nextBy.hasAll(prevBy)
+              && nextCount == prevCount + 1)
+            ||
+            ((request.auth.uid in prevBy)
+              && !(request.auth.uid in nextBy)
+              && nextBy.size() == prevBy.size() - 1
+              && prevBy.hasAll(nextBy)
+              && nextCount == prevCount - 1
+              && nextCount >= 0)
+          );
+      }
+
+      function isValidReportSubmission() {
+        let prevBy = resource.data.get('reportedBy', []);
+        let nextBy = request.resource.data.reportedBy;
+        let prevCount = resource.data.get('reportCount', 0);
+        let nextCount = request.resource.data.reportCount;
+        return isSignedIn()
+          && resource.data.get('hidden', false) == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'reportedBy', 'reportCount', 'flagged', 'lastReportReason', 'updatedAt'
+          ])
+          && nextBy is list
+          && nextBy.size() <= 1000
+          && nextCount is int
+          && !(request.auth.uid in prevBy)
+          && (request.auth.uid in nextBy)
+          && nextBy.size() == prevBy.size() + 1
+          && nextBy.hasAll(prevBy)
+          && nextCount == prevCount + 1
+          && request.resource.data.flagged is bool
+          && request.resource.data.flagged == true
+          && (!('lastReportReason' in request.resource.data)
+            || (request.resource.data.lastReportReason is string
+              && request.resource.data.lastReportReason.size() <= 300))
+          && isValidOptionalTimestamp(request.resource.data, 'updatedAt');
+      }
+
+      // Public read only when visible; owner and reviews admins can read hidden/reported reviews.
+      allow read: if resource.data.hidden == false
+        || resource.data.get('hidden', false) == false
+        || (isSignedIn() && resource.data.userId == request.auth.uid)
+        || isAdminArea('reviews');
+      allow create: if isValidReviewCreate();
+      allow update: if isValidAdminReviewUpdate()
+        || isValidOwnerReviewUpdate()
+        || isValidHelpfulToggle()
+        || isValidReportSubmission();
+      allow delete: if isAdminArea('reviews') || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
 
     match /coupons/{couponId} {

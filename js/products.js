@@ -1,5 +1,12 @@
 import { db } from "./firebase-config.js";
 import { escapeHtml } from "./escape.js";
+import {
+  franchiseBadgeHtml,
+  renderCardInfoAndReviews,
+  initProductReviewsModal,
+  computeReviewStats,
+  getReviewsForProduct
+} from "./product-info-reviews.js?v=20261231-rv1";
 import { initQuickView } from "./quick-view.js?v=20261221-motion1";
 import { collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -39,6 +46,7 @@ function renderProducts(products) {
       const finalPrice = hasDiscount ? discountPrice : price;
       const discountPct = hasDiscount ? Math.round(((price - discountPrice) / price) * 100) : 0;
       const stock = Number(p.stock ?? 0);
+      const revStats = computeReviewStats(getReviewsForProduct(p.id));
 
       return `
       <div class="product-card" data-product-id="${escapeHtml(p.id)}" tabindex="0">
@@ -46,16 +54,20 @@ function renderProducts(products) {
         <a href="product-details.html?id=${encodeURIComponent(p.id)}" class="product-img-wrap" draggable="false">
           <img src="${escapeHtml((Array.isArray(p.images) && p.images[0]) || p.image || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(p.imageAlt || p.name)}" loading="lazy" draggable="false" />
         </a>
-        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.2rem;">${escapeHtml(p.category || "Electronics")} &bull; ${escapeHtml(p.brand)}</div>
+        <div class="product-brand" style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+          <span>${escapeHtml(p.brand || p.category || "Electronics")}</span>
+          ${franchiseBadgeHtml(p)}
+        </div>
         <a href="product-details.html?id=${encodeURIComponent(p.id)}" class="product-title" draggable="false">${escapeHtml(p.name)}</a>
         <div class="product-price-row">
           <span class="price-current">₹${finalPrice.toLocaleString("en-IN")}</span>
-          ${hasDiscount ? `<span class="price-original">₹${price.toLocaleString("en-IN")}</span>` : ""}
+          ${hasDiscount ? `<span class="price-original">₹${price.toLocaleString("en-IN")}</span><span class="price-off">${discountPct}% off</span>` : ""}
         </div>
-        <div style="font-size:0.8rem;font-weight:700;color:${stock > 0 ? "var(--success)" : "var(--danger)"};">${stock > 0 ? `${stock} in stock` : "Out of Stock"}</div>
-        <div class="product-actions">
+        ${revStats.total > 0 ? `<span class="product-rating">${revStats.average.toFixed(1)} ★</span>` : ""}
+        <div class="product-actions" style="margin-top:0.45rem;">
           <a href="product-details.html?id=${encodeURIComponent(p.id)}" class="btn btn-primary" draggable="false">View Details</a>
         </div>
+        ${renderCardInfoAndReviews(p)}
         <button type="button" class="quick-view-trigger" data-quick-view="${escapeHtml(p.id)}" aria-label="Quick view ${escapeHtml(p.name)}">Quick view</button>
       </div>`;
     })
@@ -63,6 +75,7 @@ function renderProducts(products) {
 }
 
 initQuickView((id) => allProducts.find((product) => product.id === id));
+initProductReviewsModal((id) => allProducts.find((product) => product.id === id));
 
 function applyFilters() {
   const selectedCat = document.querySelector('input[name="categoryFilter"]:checked')?.value || "";

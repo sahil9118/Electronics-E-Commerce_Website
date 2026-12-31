@@ -156,7 +156,7 @@ export function initQuickView(productLookup) {
       modalGesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, gallery: Boolean(event.target.closest('.qv-gallery')) };
     }
     const card = event.target.closest(".product-card[data-product-id]");
-    if (!card || active || event.button !== 0 || event.target.closest("button, input, select")) return;
+    if (!card || active || event.button !== 0 || event.target.closest("button, input, select, .product-card-info, .em-card-reviews, .em-rv-modal-overlay")) return;
     const id = card.dataset.productId;
     const product = getProduct(id);
     if (!product) return;
@@ -241,7 +241,7 @@ export function initQuickView(productLookup) {
       return;
     }
     const card = event.target.closest(".product-card[data-product-id]");
-    if (card && !event.target.closest("a, button, input, select")) {
+    if (card && !event.target.closest("a, button, input, select, .product-card-info, .em-card-reviews, .em-rv-modal-overlay")) {
       location.href = `product-details.html?id=${encodeURIComponent(card.dataset.productId)}`;
     }
   }, true);

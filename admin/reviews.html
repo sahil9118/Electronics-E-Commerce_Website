@@ -3,40 +3,287 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reviews — ElectroAdmin</title>
+  <title>Reviews Management — ElectroAdmin</title>
   <link rel="stylesheet" href="../css/style.css?v=20261221-motion1" />
   <link rel="stylesheet" href="../css/admin.css" />
+  <link rel="stylesheet" href="../css/product-showcase.css?v=20261231-rv1" />
 </head>
 <body>
   <div class="admin-layout">
     <aside class="admin-sidebar" id="adminSidebar"></aside>
     <main class="admin-main">
-      <h1 class="section-title" style="margin-bottom:1.5rem;">Review Management</h1>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem;">
+        <div>
+          <h1 class="section-title" style="margin:0;">Review Management</h1>
+          <p style="margin:0.25rem 0 0;font-size:0.86rem;color:var(--text-muted);">Monitor ratings, handle reported reviews, toggle visibility, and remove spam.</p>
+        </div>
+        <a id="backToSuperAdmin" href="../super-admin/index.html" class="btn btn-outline" hidden>← Super Admin</a>
+      </div>
+
+      <p id="revNotice" role="status" hidden style="padding:0.7rem 1rem;border-radius:10px;margin-bottom:1rem;font-weight:600;font-size:0.88rem;"></p>
+
+      <div class="em-admin-stats">
+        <div class="em-admin-stat"><span>Total Reviews</span><strong id="kpiTotalRev">0</strong></div>
+        <div class="em-admin-stat"><span>Average Rating</span><strong id="kpiAvgRev">0.0 ★</strong></div>
+        <div class="em-admin-stat"><span>Reported / Flagged</span><strong id="kpiFlaggedRev" style="color:#dc2626;">0</strong></div>
+        <div class="em-admin-stat"><span>Hidden Reviews</span><strong id="kpiHiddenRev" style="color:#64748b;">0</strong></div>
+      </div>
+
+      <div class="em-admin-toolbar">
+        <div class="em-admin-tabs" role="tablist" aria-label="Filter reviews">
+          <button type="button" class="em-admin-tab is-active" data-rev-tab="all">All</button>
+          <button type="button" class="em-admin-tab" data-rev-tab="visible">Visible</button>
+          <button type="button" class="em-admin-tab" data-rev-tab="flagged">Reported</button>
+          <button type="button" class="em-admin-tab" data-rev-tab="hidden">Hidden</button>
+        </div>
+        <input type="search" id="revSearch" placeholder="Search product, customer, comment..." class="sort-select" style="flex:1;min-width:200px;" />
+        <select id="revStarFilter" class="sort-select" aria-label="Filter by star rating">
+          <option value="0">All Ratings</option>
+          <option value="5">5 Stars</option>
+          <option value="4">4 Stars</option>
+          <option value="3">3 Stars</option>
+          <option value="2">2 Stars</option>
+          <option value="1">1 Star</option>
+        </select>
+      </div>
+
       <div class="admin-table-wrap">
         <table class="admin-table">
-          <thead><tr><th>Customer</th><th>Rating</th><th>Comment</th><th>Action</th></tr></thead>
-          <tbody id="reviewsBody"><tr><td colspan="4">Loading...</td></tr></tbody>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Customer</th>
+              <th>Rating</th>
+              <th>Review</th>
+              <th>Reports</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="reviewsBody"><tr><td colspan="8">Loading reviews...</td></tr></tbody>
         </table>
       </div>
     </main>
   </div>
+
   <script type="module">
     import { db } from "../js/firebase-config.js";
+    import { escapeHtml } from "../js/escape.js";
     import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
-    import { collection, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { getIdTokenResult } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      collection,
+      onSnapshot,
+      updateDoc,
+      deleteDoc,
+      doc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     renderAdminSidebar("reviews");
-    async function loadReviews() {
-      const snap = await getDocs(collection(db, "reviews"));
-      document.getElementById("reviewsBody").innerHTML = snap.docs
-        .map((d) => {
-          const r = d.data();
-          return `<tr><td>${r.userName || "-"}</td><td>${r.rating} ★</td><td>${r.comment}</td><td><button onclick="window.delRev('${d.id}')" class="btn btn-outline" style="color:var(--danger);padding:0.25rem 0.6rem;">Delete</button></td></tr>`;
-        })
-        .join("") || `<tr><td colspan="4">No reviews yet.</td></tr>`;
+
+    const STAR_PATH = "M12 2.2l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.1l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.2z";
+    let allReviews = [];
+    let activeTab = "all";
+    let currentAdmin = null;
+    let unsubscribe = null;
+
+    function starsHtml(rating) {
+      const n = Math.max(0, Math.min(5, Math.round(Number(rating || 0))));
+      let s = `<span class="em-stars" aria-label="${n} out of 5">`;
+      for (let i = 1; i <= 5; i++) {
+        s += `<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}" fill="${i <= n ? "#f59e0b" : "#cbd5e1"}"/></svg>`;
+      }
+      return s + `</span>`;
     }
-    window.delRev = async (id) => { await deleteDoc(doc(db, "reviews", id)); loadReviews(); };
-    requireAdmin(loadReviews);
+
+    function fmtDate(ts) {
+      if (!ts) return "—";
+      const d = typeof ts.toDate === "function" ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : new Date(ts);
+      return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    }
+
+    function tsMs(ts) {
+      if (!ts) return 0;
+      if (typeof ts.toMillis === "function") return ts.toMillis();
+      if (ts.seconds) return ts.seconds * 1000;
+      return 0;
+    }
+
+    function notify(msg, isError = false) {
+      const el = document.getElementById("revNotice");
+      el.textContent = msg;
+      el.style.background = isError ? "#fef2f2" : "#f0fdf4";
+      el.style.color = isError ? "#b91c1c" : "#166534";
+      el.style.border = `1px solid ${isError ? "#fecaca" : "#bbf7d0"}`;
+      el.hidden = false;
+      setTimeout(() => { el.hidden = true; }, 4500);
+    }
+
+    function render() {
+      const total = allReviews.length;
+      const sum = allReviews.reduce((acc, r) => acc + Number(r.rating || 0), 0);
+      const avg = total > 0 ? (sum / total).toFixed(1) : "0.0";
+      const flagged = allReviews.filter((r) => r.flagged || Number(r.reportCount || 0) > 0).length;
+      const hidden = allReviews.filter((r) => r.hidden === true).length;
+
+      document.getElementById("kpiTotalRev").textContent = total;
+      document.getElementById("kpiAvgRev").textContent = `${avg} ★`;
+      document.getElementById("kpiFlaggedRev").textContent = flagged;
+      document.getElementById("kpiHiddenRev").textContent = hidden;
+
+      const q = document.getElementById("revSearch").value.trim().toLowerCase();
+      const star = Number(document.getElementById("revStarFilter").value || 0);
+
+      const filtered = allReviews.filter((r) => {
+        if (activeTab === "visible" && r.hidden === true) return false;
+        if (activeTab === "hidden" && r.hidden !== true) return false;
+        if (activeTab === "flagged" && !(r.flagged || Number(r.reportCount || 0) > 0)) return false;
+        if (star > 0 && Math.round(Number(r.rating || 0)) !== star) return false;
+        if (q) {
+          const hay = `${r.productName || ""} ${r.productId || ""} ${r.userName || ""} ${r.title || ""} ${r.comment || ""} ${r.lastReportReason || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const body = document.getElementById("reviewsBody");
+      if (!filtered.length) {
+        body.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:1.75rem;">No reviews match the current filter.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = filtered
+        .map((r) => {
+          const isHidden = r.hidden === true;
+          const isFlagged = Boolean(r.flagged || Number(r.reportCount || 0) > 0);
+          return `
+            <tr data-rev-id="${escapeHtml(r.id)}">
+              <td style="min-width:140px;">
+                <a href="../product-details.html?id=${encodeURIComponent(r.productId || "")}" target="_blank" style="font-weight:700;color:#1d4ed8;">
+                  ${escapeHtml(r.productName || r.productId || "Product")}
+                </a>
+              </td>
+              <td>
+                <strong>${escapeHtml(r.userName || "Customer")}</strong>
+                <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-top:0.2rem;">
+                  ${r.verifiedPurchase && r.verifiedOrderId ? `<span class="em-verified-badge">✓ Verified</span>` : ""}
+                  ${r.demo === true ? `<span class="em-demo-badge">Demo</span>` : ""}
+                </div>
+              </td>
+              <td style="white-space:nowrap;">${starsHtml(r.rating)} <small style="font-weight:700;color:#475569;">(${Number(r.rating || 0)})</small></td>
+              <td style="min-width:220px;max-width:340px;">
+                ${r.title ? `<div style="font-weight:700;margin-bottom:0.15rem;">${escapeHtml(r.title)}</div>` : ""}
+                <div style="color:#334155;font-size:0.86rem;overflow-wrap:anywhere;">${escapeHtml(r.comment || "")}</div>
+                ${r.moderationNote ? `<div style="margin-top:0.25rem;font-size:0.75rem;color:#64748b;"><em>Note: ${escapeHtml(r.moderationNote)}</em></div>` : ""}
+              </td>
+              <td>
+                ${
+                  isFlagged
+                    ? `<span class="em-status-pill is-flagged">${Number(r.reportCount || 1)} report${Number(r.reportCount || 1) === 1 ? "" : "s"}</span>
+                       ${r.lastReportReason ? `<div style="font-size:0.74rem;color:#991b1b;margin-top:0.2rem;">${escapeHtml(r.lastReportReason)}</div>` : ""}`
+                    : `<span style="color:#94a3b8;font-size:0.82rem;">0</span>`
+                }
+              </td>
+              <td>
+                <span class="em-status-pill ${isHidden ? "is-hidden" : "is-visible"}">${isHidden ? "Hidden" : "Visible"}</span>
+              </td>
+              <td style="white-space:nowrap;font-size:0.82rem;color:#64748b;">${escapeHtml(fmtDate(r.updatedAt || r.createdAt))}</td>
+              <td>
+                <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline" style="padding:0.28rem 0.58rem;font-size:0.78rem;" data-action="toggle-hide" data-id="${escapeHtml(r.id)}" data-hidden="${isHidden}">
+                    ${isHidden ? "Show" : "Hide"}
+                  </button>
+                  ${
+                    isFlagged
+                      ? `<button type="button" class="btn btn-outline" style="padding:0.28rem 0.58rem;font-size:0.78rem;color:#1d4ed8;border-color:#93c5fd;" data-action="clear-flag" data-id="${escapeHtml(r.id)}">Clear Flag</button>`
+                      : ""
+                  }
+                  <button type="button" class="btn btn-outline" style="padding:0.28rem 0.58rem;font-size:0.78rem;color:var(--danger);border-color:#fca5a5;" data-action="delete" data-id="${escapeHtml(r.id)}">Delete</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    document.querySelectorAll("[data-rev-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.revTab;
+        document.querySelectorAll("[data-rev-tab]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        render();
+      });
+    });
+
+    document.getElementById("revSearch").addEventListener("input", render);
+    document.getElementById("revStarFilter").addEventListener("change", render);
+
+    document.getElementById("reviewsBody").addEventListener("click", async (event) => {
+      const btn = event.target.closest("button[data-action]");
+      if (!btn || !currentAdmin) return;
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+
+      try {
+        if (action === "toggle-hide") {
+          const currentlyHidden = btn.dataset.hidden === "true";
+          await updateDoc(doc(db, "reviews", id), {
+            hidden: !currentlyHidden,
+            moderationNote: (!currentlyHidden ? "Hidden by moderator" : "Restored to visible").slice(0, 500),
+            moderatedBy: String(currentAdmin.uid).slice(0, 128),
+            moderatedAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+          notify(!currentlyHidden ? "Review hidden from storefront." : "Review is now visible on storefront.");
+        } else if (action === "clear-flag") {
+          await updateDoc(doc(db, "reviews", id), {
+            flagged: false,
+            reportCount: 0,
+            reportedBy: [],
+            moderationNote: "Flag reviewed and cleared",
+            moderatedBy: String(currentAdmin.uid).slice(0, 128),
+            moderatedAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+          notify("Report flag cleared.");
+        } else if (action === "delete") {
+          if (!confirm("Permanently delete this review?")) return;
+          await deleteDoc(doc(db, "reviews", id));
+          notify("Review deleted permanently.");
+        }
+      } catch (err) {
+        console.error("Moderation error:", err);
+        notify(err.message || "Action failed. Check admin permissions.", true);
+      }
+    });
+
+    requireAdmin(async (user) => {
+      currentAdmin = user;
+      try {
+        const token = await getIdTokenResult(user);
+        if (token.claims.role === "super_admin") {
+          document.getElementById("backToSuperAdmin").hidden = false;
+        }
+      } catch {
+        // Ignore
+      }
+      unsubscribe?.();
+      unsubscribe = onSnapshot(
+        collection(db, "reviews"),
+        (snap) => {
+          allReviews = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
+          render();
+        },
+        (err) => {
+          document.getElementById("reviewsBody").innerHTML =
+            `<tr><td colspan="8" style="color:#b91c1c;padding:1.25rem;">Could not load reviews: ${escapeHtml(err.message || "Permission denied")}</td></tr>`;
+        }
+      );
+    });
   </script>
   <script defer src="../js/motion.js?v=20261221-1"></script>
 </body>

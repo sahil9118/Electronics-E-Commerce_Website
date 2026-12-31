@@ -48,7 +48,7 @@
       <section id="add-product" class="sa-panel">
         <div class="sa-section-head">
           <div>
-            <h2>+ Add Product to Franchise Catalog</h2>
+            <h2 id="productFormTitle">+ Add Product to Franchise Catalog</h2>
             <p class="sa-muted">Products are saved to Firestore and linked to your Franchise ID.</p>
           </div>
           <button type="button" id="seedStarterBtn" class="sa-secondary" style="white-space:nowrap;">Load Starter Products</button>
@@ -76,6 +76,7 @@
           <label>Description<textarea id="pDesc" rows="2" placeholder="Key specs and highlights"></textarea></label>
           <div class="sa-form-actions">
             <button type="submit" id="saveProductBtn" class="sa-primary" style="background:linear-gradient(120deg,#2563eb,#1d4ed8);">Save Product</button>
+            <button type="button" id="cancelEditBtn" class="sa-secondary" hidden>Cancel Edit</button>
           </div>
         </form>
       </section>
@@ -112,8 +113,8 @@
         </div>
         <div class="sa-table-scroll">
           <table>
-            <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Availability</th></tr></thead>
-            <tbody id="productRows"><tr><td colspan="5">Loading products…</td></tr></tbody>
+            <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Availability</th><th>Actions</th></tr></thead>
+            <tbody id="productRows"><tr><td colspan="6">Loading products…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -123,11 +124,37 @@
     import { db, requireFranchise, franchiseLogout } from "../js/franchise/auth.js";
     import { franchiseLogoDataUrl } from "../js/franchise/logo-generator.js";
     import { escapeHtml } from "../js/escape.js";
-    import { collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { collection, query, where, getDocs, addDoc, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     const notice = document.getElementById("notice");
     let currentFranchise = null;
     let franchiseProducts = [];
+    let editingProductId = null;
+
+    function resetProductForm() {
+      editingProductId = null;
+      document.getElementById("addProductForm").reset();
+      document.getElementById("productFormTitle").textContent = "+ Add Product to Franchise Catalog";
+      document.getElementById("saveProductBtn").textContent = "Save Product";
+      document.getElementById("cancelEditBtn").hidden = true;
+    }
+
+    window.editFranchiseProduct = (id) => {
+      const p = franchiseProducts.find((item) => item.id === id);
+      if (!p) return;
+      editingProductId = p.id;
+      document.getElementById("pName").value = p.name || "";
+      document.getElementById("pCategory").value = p.category || "Smartphones";
+      document.getElementById("pBrand").value = p.brand || "";
+      document.getElementById("pPrice").value = p.discountPrice || p.price || "";
+      document.getElementById("pStock").value = p.stock ?? 0;
+      document.getElementById("pImage").value = p.images?.[0] || p.image || "";
+      document.getElementById("pDesc").value = p.description || "";
+      document.getElementById("productFormTitle").textContent = `Edit Product: ${p.name || ""}`;
+      document.getElementById("saveProductBtn").textContent = "Update Product";
+      document.getElementById("cancelEditBtn").hidden = false;
+      document.getElementById("add-product").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
 
     function showNotice(msg, isError = false) {
       notice.textContent = msg;
@@ -159,15 +186,17 @@
               <td>₹${Number(p.discountPrice || p.price || 0).toLocaleString("en-IN")}</td>
               <td>${stock}</td>
               <td>${avail}</td>
+              <td><button type="button" class="sa-secondary" style="padding:0.35rem 0.75rem;font-size:0.82rem;" onclick="window.editFranchiseProduct('${escapeHtml(p.id)}')">Edit</button></td>
             </tr>`;
           }).join("")
-        : `<tr><td colspan="5">No products match. Add your first product above!</td></tr>`;
+        : `<tr><td colspan="6">No products match. Add your first product above!</td></tr>`;
     }
 
     document.getElementById("logoutBtn").addEventListener("click", franchiseLogout);
     document.getElementById("sidebarLogoutBtn").addEventListener("click", franchiseLogout);
     document.getElementById("searchProducts").addEventListener("input", renderProducts);
     document.getElementById("filterCategory").addEventListener("change", renderProducts);
+    document.getElementById("cancelEditBtn").addEventListener("click", resetProductForm);
 
     const STARTER_PRODUCTS = [
       { name: "OnePlus 13R 5G (256GB)", category: "Smartphones", brand: "OnePlus", sku: "FRN-OP13R-256", price: 42999, stock: 10, image: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=600&q=80", description: "6.78\" AMOLED 120Hz, 12GB RAM, 6000mAh" },
@@ -228,7 +257,7 @@
         const image = document.getElementById("pImage").value.trim();
         const description = document.getElementById("pDesc").value.trim();
 
-        const docData = {
+        const productFields = {
           name,
           category,
           brand,
@@ -237,24 +266,39 @@
           stock,
           image,
           images: image ? [image] : [],
-          description,
-          active: true,
-          status: "active",
-          rating: 4.5,
-          franchiseId: currentFranchise.id,
-          franchiseCode: currentFranchise.franchiseId || "",
-          createdAt: serverTimestamp()
+          description
         };
-        const ref = await addDoc(collection(db, "products"), docData);
-        franchiseProducts.unshift({ id: ref.id, ...docData });
-        renderProducts();
-        e.target.reset();
-        showNotice(`Product "${name}" added to your franchise catalog!`);
+        if (editingProductId) {
+          await updateDoc(doc(db, "products", editingProductId), {
+            ...productFields,
+            updatedAt: serverTimestamp()
+          });
+          const idx = franchiseProducts.findIndex((item) => item.id === editingProductId);
+          if (idx !== -1) franchiseProducts[idx] = { ...franchiseProducts[idx], ...productFields };
+          renderProducts();
+          resetProductForm();
+          showNotice(`Product "${name}" updated!`);
+        } else {
+          const docData = {
+            ...productFields,
+            active: true,
+            status: "active",
+            rating: 4.5,
+            franchiseId: currentFranchise.id,
+            franchiseCode: currentFranchise.franchiseId || "",
+            createdAt: serverTimestamp()
+          };
+          const ref = await addDoc(collection(db, "products"), docData);
+          franchiseProducts.unshift({ id: ref.id, ...docData });
+          renderProducts();
+          resetProductForm();
+          showNotice(`Product "${name}" added to your franchise catalog!`);
+        }
       } catch (err) {
-        showNotice(err.message || "Failed to add product.", true);
+        showNotice(err.message || (editingProductId ? "Failed to update product." : "Failed to add product."), true);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Save Product";
+        btn.textContent = editingProductId ? "Update Product" : "Save Product";
       }
     });
 
