@@ -16,11 +16,54 @@
   --em-red: #dc2626;
 }
 
-/* Wider card grid so info + reviews fit cleanly below every product */
+/* Compact card grid — full product info & reviews open on long-press / Quick View */
 .product-grid {
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)) !important;
-  gap: 1.15rem !important;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)) !important;
+  gap: 1rem !important;
   align-items: stretch;
+}
+
+/* Subtle hint for long-press info & reviews */
+.em-hold-hint {
+  margin-top: 0.42rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #64748b;
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+/* Compact reviews container stays hidden inside cards (shown in long-press Quick View) */
+.product-card .product-card-info,
+.product-card .em-card-reviews {
+  display: none !important;
+}
+
+/* Wider Quick View dialog to hold full product info & reviews cleanly */
+.qv-dialog {
+  width: min(820px, 100%) !important;
+}
+.qv-specs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.45rem;
+  margin: 0.85rem 0 1rem;
+}
+.qv-reviews-mount {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #e2e8f0;
+  user-select: text;
+}
+.qv-reviews-mount .em-rv-layout {
+  grid-template-columns: 1fr;
+  gap: 1.15rem;
+}
+.qv-reviews-mount .em-rv-summary {
+  position: static;
+}
+.qv-reviews-mount .em-rv-section-head {
+  margin-bottom: 0.85rem;
 }
 
 /* Subtle polished card chrome */

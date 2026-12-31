@@ -6,8 +6,8 @@ import {
   initProductReviewsModal,
   computeReviewStats,
   getReviewsForProduct
-} from "./product-info-reviews.js?v=20261231-rv1";
-import { initQuickView } from "./quick-view.js?v=20261221-motion1";
+} from "./product-info-reviews.js?v=20261231-rv2";
+import { initQuickView } from "./quick-view.js?v=20261231-rv2";
 import { collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 let allProducts = [];
@@ -67,7 +67,7 @@ function renderProducts(products) {
         <div class="product-actions" style="margin-top:0.45rem;">
           <a href="product-details.html?id=${encodeURIComponent(p.id)}" class="btn btn-primary" draggable="false">View Details</a>
         </div>
-        ${renderCardInfoAndReviews(p)}
+        <div class="em-hold-hint">Long-press for details &amp; reviews</div>
         <button type="button" class="quick-view-trigger" data-quick-view="${escapeHtml(p.id)}" aria-label="Quick view ${escapeHtml(p.name)}">Quick view</button>
       </div>`;
     })

@@ -6,8 +6,8 @@ import {
   initProductReviewsModal,
   computeReviewStats,
   getReviewsForProduct
-} from "./product-info-reviews.js?v=20261231-rv1";
-import { initQuickView } from "./quick-view.js?v=20261221-motion1";
+} from "./product-info-reviews.js?v=20261231-rv2";
+import { initQuickView } from "./quick-view.js?v=20261231-rv2";
 import { showToast } from "./navbar.js?v=20261221-7";
 import {
   collection,
@@ -111,7 +111,7 @@ function createProductCard(product) {
         <button type="button" class="btn btn-accent" data-add-product="${escapeHtml(product.id)}" ${stock <= 0 ? "disabled" : ""}>${stock <= 0 ? "Out of Stock" : "Add to Cart"}</button>
         <a href="product-details.html?id=${encodeURIComponent(product.id)}" class="btn btn-outline" draggable="false">View</a>
       </div>
-      ${renderCardInfoAndReviews(product)}
+      <div class="em-hold-hint">Long-press for details &amp; reviews</div>
       <button type="button" class="quick-view-trigger" data-quick-view="${escapeHtml(product.id)}" aria-label="Quick view ${escapeHtml(product.name)}">Quick view</button>
     </div>
   `;

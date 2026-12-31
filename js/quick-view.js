@@ -1,6 +1,16 @@
 import { auth, db } from "./firebase-config.js";
 import { escapeHtml } from "./escape.js";
-import { showToast } from "./navbar.js?v=20261221-7";
+import { showToast } from "./navbar.js?v=20261223-mobile1";
+import {
+  franchiseBadgeHtml,
+  extractWarranty,
+  extractKeyFeatures,
+  extractTopSpecs,
+  renderStarsSvg,
+  computeReviewStats,
+  getReviewsForProduct,
+  mountReviewsController
+} from "./product-info-reviews.js?v=20261231-rv2";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const HOLD_MS = 400;
@@ -72,22 +82,41 @@ function openPreview(card, product) {
   const hasDiscount = discount > 0 && discount < price;
   const stock = Number(product.stock ?? 0);
   const detailsUrl = `product-details.html?id=${encodeURIComponent(product.id)}`;
-  const featureItems = features(product);
-  const rating = Number(product.rating);
-  const reviewCount = product.reviewCount ?? product.reviewsCount;
+  const featureItems = extractKeyFeatures(product, 5);
+  const specItems = extractTopSpecs(product, 6);
+  const warranty = extractWarranty(product);
+  const revStats = computeReviewStats(getReviewsForProduct(product.id));
+  const rating = revStats.total > 0 ? revStats.average : Number(product.rating || 0);
+  const reviewCount = revStats.total;
   const overlay = document.createElement("div");
   overlay.className = "qv-overlay";
   overlay.innerHTML = `<div class="qv-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(product.name)} quick view" tabindex="-1">
     <button type="button" class="qv-close" data-qv-close aria-label="Close quick view">×</button>
     ${images.length ? `<div class="qv-gallery"><div class="qv-image-stage"><img class="qv-main-image" src="${escapeHtml(images[0])}" alt="${escapeHtml(product.imageAlt || product.name)}" draggable="false" />${images.length > 1 ? `<button type="button" class="qv-arrow qv-prev" data-qv-prev aria-label="Previous image">‹</button><button type="button" class="qv-arrow qv-next" data-qv-next aria-label="Next image">›</button>` : ""}</div>${images.length > 1 ? `<div class="qv-dots">${images.map((_, i) => `<button type="button" data-qv-image="${i}" aria-label="Image ${i + 1}" aria-current="${i === 0}"></button>`).join("")}</div><div class="qv-thumbs">${images.map((src, i) => `<button type="button" data-qv-image="${i}" class="${i === 0 ? "is-active" : ""}" aria-label="Show image ${i + 1}"><img src="${escapeHtml(src)}" alt="" loading="lazy" draggable="false" /></button>`).join("")}</div>` : ""}</div>` : ""}
-    <div class="qv-info"><h2>${escapeHtml(product.name)}</h2>
-    ${Number.isFinite(rating) && rating > 0 ? `<div class="qv-rating"><span aria-label="Rating ${rating} out of 5">★ ${escapeHtml(rating.toFixed(1))}</span>${reviewCount != null ? `<span>${escapeHtml(String(reviewCount))} reviews</span>` : ""}</div>` : ""}
-    ${price > 0 ? `<div class="qv-price"><strong>${money(hasDiscount ? discount : price)}</strong>${hasDiscount ? `<del>${money(price)}</del><span>${Math.round((price - discount) / price * 100)}% off</span>` : ""}</div>` : ""}
-    ${product.deliveryInfo || product.delivery ? `<p class="qv-delivery">${escapeHtml(String(product.deliveryInfo || product.delivery))}</p>` : ""}
-    ${product.stock != null ? `<p class="qv-stock ${stock > 0 ? "is-in" : "is-out"}">${stock > 0 ? `${stock} in stock` : "Out of Stock"}</p>` : ""}
-    ${featureItems.length ? `<ul class="qv-features">${featureItems.map((item) => `<li>${escapeHtml(String(item))}</li>`).join("")}</ul>` : ""}
-    <div class="qv-actions"><button type="button" class="btn btn-accent" data-qv-cart ${stock <= 0 ? "disabled" : ""}>Add to Cart</button><button type="button" class="btn btn-primary" data-qv-buy ${stock <= 0 ? "disabled" : ""}>Buy Now</button><a href="${detailsUrl}" class="btn btn-outline">View Details</a></div>
-    <div class="qv-secondary"><button type="button" data-qv-wishlist aria-label="Save to wishlist" aria-pressed="false">♡ Wishlist</button><button type="button" data-qv-share aria-label="Share product">↗ Share</button></div></div>
+    <div class="qv-info">
+      <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.25rem;font-size:0.8rem;font-weight:700;color:#64748b;">
+        <span>${escapeHtml(product.category || "Electronics")} &bull; ${escapeHtml(product.brand || "Brand")}</span>
+        ${franchiseBadgeHtml(product)}
+      </div>
+      <h2>${escapeHtml(product.name)}</h2>
+      <div class="qv-rating">
+        ${renderStarsSvg(reviewCount > 0 ? rating : 0, 15)}
+        <strong>${reviewCount > 0 ? escapeHtml(rating.toFixed(1)) : "0.0"}</strong>
+        <span>(${escapeHtml(String(reviewCount))} ${reviewCount === 1 ? "review" : "reviews"})</span>
+      </div>
+      ${price > 0 ? `<div class="qv-price"><strong>${money(hasDiscount ? discount : price)}</strong>${hasDiscount ? `<del>${money(price)}</del><span>${Math.round((price - discount) / price * 100)}% off</span>` : ""}</div>` : ""}
+      <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.55rem;">
+        ${product.stock != null ? `<span class="em-meta-chip ${stock > 0 ? (stock <= 5 ? "is-lowstock" : "is-instock") : "is-outstock"}">${stock > 0 ? `${stock} in stock` : "Out of Stock"}</span>` : ""}
+        ${warranty ? `<span class="em-meta-chip is-warranty">🛡 Warranty: ${escapeHtml(warranty)}</span>` : ""}
+      </div>
+      ${product.deliveryInfo || product.delivery ? `<p class="qv-delivery">${escapeHtml(String(product.deliveryInfo || product.delivery))}</p>` : ""}
+      ${product.description ? `<p style="margin:0.75rem 0 0;font-size:0.9rem;line-height:1.5;color:#475569;">${escapeHtml(String(product.description))}</p>` : ""}
+      ${featureItems.length ? `<ul class="qv-features">${featureItems.map((item) => `<li>${escapeHtml(String(item))}</li>`).join("")}</ul>` : ""}
+      ${specItems.length ? `<div class="qv-specs-grid">${specItems.map(([k, v]) => `<div class="em-spec-pill"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join("")}</div>` : ""}
+      <div class="qv-actions"><button type="button" class="btn btn-accent" data-qv-cart ${stock <= 0 ? "disabled" : ""}>Add to Cart</button><button type="button" class="btn btn-primary" data-qv-buy ${stock <= 0 ? "disabled" : ""}>Buy Now</button><a href="${detailsUrl}" class="btn btn-outline">View Details</a></div>
+      <div class="qv-secondary"><button type="button" data-qv-wishlist aria-label="Save to wishlist" aria-pressed="false">♡ Wishlist</button><button type="button" data-qv-share aria-label="Share product">↗ Share</button></div>
+      <div class="qv-reviews-mount" data-qv-reviews></div>
+    </div>
   </div>`;
   restoreFocus = card;
   previousOverflow = document.body.style.overflow;
@@ -95,7 +124,9 @@ function openPreview(card, product) {
   document.body.style.overflow = "hidden";
   document.documentElement.style.overflow = "hidden";
   document.body.append(overlay);
-  active = { overlay, dialog: overlay.firstElementChild, card, cardRect: card.getBoundingClientRect(), product, historyPushed: true, closing: false };
+  const reviewsMount = overlay.querySelector("[data-qv-reviews]");
+  const unmountReviews = reviewsMount ? mountReviewsController(reviewsMount, product, { showAllDefault: true }) : null;
+  active = { overlay, dialog: overlay.firstElementChild, card, cardRect: card.getBoundingClientRect(), product, historyPushed: true, closing: false, unmountReviews };
   imageIndex = 0;
   history.pushState({ quickView: true }, "", location.href);
   requestAnimationFrame(() => overlay.classList.add("is-open"));
@@ -107,6 +138,7 @@ async function closePreview(fromHistory = false) {
   if (!active || active.closing) return;
   const current = active;
   current.closing = true;
+  current.unmountReviews?.();
   current.overlay.classList.remove("is-open");
   await animateDialog(false);
   current.overlay.remove();
@@ -153,6 +185,7 @@ export function initQuickView(productLookup) {
   document.querySelectorAll('.product-card a, .product-card img').forEach((element) => { element.draggable = false; });
   document.addEventListener("pointerdown", (event) => {
     if (active && event.target.closest('.qv-dialog')) {
+      if (event.target.closest('.qv-reviews-mount, input, textarea, select, button, a')) return;
       modalGesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, gallery: Boolean(event.target.closest('.qv-gallery')) };
     }
     const card = event.target.closest(".product-card[data-product-id]");
@@ -251,6 +284,10 @@ export function initQuickView(productLookup) {
       return;
     }
     if (!active) return;
+    if (event.target?.matches("input, textarea, select")) {
+      if (event.key === "Escape") { event.preventDefault(); closePreview(); }
+      return;
+    }
     if (event.key === "Escape") { event.preventDefault(); closePreview(); }
     if (event.key === "ArrowLeft") showImage(imageIndex - 1);
     if (event.key === "ArrowRight") showImage(imageIndex + 1);
