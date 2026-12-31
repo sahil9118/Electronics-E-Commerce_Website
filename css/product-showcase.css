@@ -16,10 +16,10 @@
   --em-red: #dc2626;
 }
 
-/* Compact card grid — full product info & reviews open on long-press / Quick View */
+/* Responsive card grid — full product info & reviews open on long-press / Quick View */
 .product-grid {
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)) !important;
-  gap: 1rem !important;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 1rem;
   align-items: stretch;
 }
 
@@ -909,10 +909,14 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .product-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
   }
+}
+
+@media (max-width: 600px) {
   .em-specs-mini {
     grid-template-columns: 1fr 1fr;
   }
@@ -930,5 +934,11 @@
   .em-rv-modal-product img {
     width: 78px;
     height: 78px;
+  }
+}
+
+@media (max-width: 360px) {
+  .product-grid {
+    grid-template-columns: 1fr;
   }
 }

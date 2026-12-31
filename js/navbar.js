@@ -38,9 +38,8 @@ function renderNavbar() {
 
         <div class="nav-actions">
           <div class="account-menu" id="notifMenu">
-            <button class="nav-icon-link" id="notifMenuBtn" type="button" title="Notifications" style="background:none;border:none;cursor:pointer;">
-              &#128276;
-              <span class="badge-count" id="notifBadge" style="display:none;">0</span>
+            <button class="nav-icon-link" id="notifMenuBtn" type="button" title="Notifications" aria-label="Notifications" style="background:none;border:none;cursor:pointer;">
+              <span class="nav-icon-wrap">&#128276;<span class="badge-count" id="notifBadge" style="display:none;">0</span></span>
             </button>
             <div class="account-dropdown" id="notifDropdown" style="width:300px;max-height:360px;overflow-y:auto;">
               <div style="padding:0.75rem 1rem;font-weight:700;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
@@ -50,13 +49,14 @@ function renderNavbar() {
               <div id="notifList" style="padding:0.65rem 1rem;font-size:0.85rem;color:var(--text-muted);">No notifications yet.</div>
             </div>
           </div>
-          <a href="cart.html" class="nav-icon-link" title="Cart">
-            &#128722; <span class="nav-label">Cart</span>
-            <span class="badge-count" id="cartBadge">0</span>
+          <a href="cart.html" class="nav-icon-link" title="Cart" aria-label="Shopping Cart">
+            <span class="nav-icon-wrap">&#128722;<span class="badge-count" id="cartBadge">0</span></span>
+            <span class="nav-label">Cart</span>
           </a>
           <div class="account-menu" id="accountMenu">
             <button class="nav-icon-link" id="accountMenuBtn" type="button" aria-label="Account menu" style="background:none;border:none;cursor:pointer;">
-              &#128100; <span class="nav-label" id="navUserLabel">Account</span> &#9662;
+              <span class="nav-icon-wrap">&#128100;</span>
+              <span class="nav-label" id="navUserLabel">Account</span> &#9662;
             </button>
             <div class="account-dropdown" id="accountDropdown">
               <a href="login.html">Login</a>

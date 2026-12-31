@@ -275,7 +275,7 @@
 /* Order Summary Product Rows */
 .chk-summary-sticky {
   position: sticky;
-  top: 122px;
+  top: calc(var(--site-header-height, 110px) + 1rem);
 }
 
 .chk-item-card {

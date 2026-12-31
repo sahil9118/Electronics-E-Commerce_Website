@@ -54,9 +54,14 @@ function renderCategories(categories, products = []) {
       );
       const product = products.find((p) => p.active !== false && String(p.category || "").toLowerCase() === categoryName.toLowerCase() && (p.images?.[0] || p.image));
       const productImage = product?.images?.[0] || product?.image || "";
-      const imgUrl = cat.image || matchedDefault?.image || productImage;
+      const rawImgUrl = cat.image || matchedDefault?.image || productImage;
+      // Display full-bleed circle crops for Unsplash fillmax URLs without altering Firestore data.
+      const imgUrl = typeof rawImgUrl === "string" && rawImgUrl.includes("images.unsplash.com/")
+        ? rawImgUrl.replace("fit=fillmax&w=800&h=800&fill-color=ffffff", "fit=crop&w=320&h=320")
+        : rawImgUrl;
+      const fallbackUrl = matchedDefault?.image || productImage;
       const visual = imgUrl
-        ? `<span class="category-image"><img src="${escapeHtml(imgUrl)}" data-fallback="${escapeHtml(productImage)}" alt="${escapeHtml(categoryName)} products" loading="lazy" width="88" height="88" /></span>`
+        ? `<span class="category-image"><img src="${escapeHtml(imgUrl)}" data-fallback="${escapeHtml(fallbackUrl)}" alt="${escapeHtml(categoryName)} products" loading="lazy" width="84" height="84" /></span>`
         : `<span class="category-image category-image-empty" aria-hidden="true"></span>`;
       return `
       <a href="products.html?category=${encodeURIComponent(categoryName)}" class="category-card">
