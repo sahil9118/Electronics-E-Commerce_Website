@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase-config.js";
-import { showToast } from "./navbar.js?v=20261221-7";
-import { processCheckoutPayment, cancelActiveQrPolling } from "./payment.js?v=20261226-demo1";
+import { showToast } from "./navbar.js?v=20261223-mobile1";
+import { processCheckoutPayment, cancelActiveQrPolling } from "./payment.js?v=20261231-payfix1";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   doc,
@@ -71,14 +71,15 @@ function updatePrimaryButtonLabel() {
   if (errorBox) errorBox.style.display = "none";
 
   if (method === "QR") {
+    cancelActiveQrPolling("QR");
     if (qrSection) qrSection.style.display = "block";
     if (btn) btn.textContent = "Generate QR & Pay";
   } else if (method === "COD") {
-    cancelActiveQrPolling();
+    cancelActiveQrPolling("COD");
     if (qrSection) qrSection.style.display = "none";
     if (btn) btn.textContent = "Place Order (Cash on Delivery)";
   } else {
-    cancelActiveQrPolling();
+    cancelActiveQrPolling(method);
     if (qrSection) qrSection.style.display = "none";
     if (btn) btn.textContent = "Pay & Place Order";
   }

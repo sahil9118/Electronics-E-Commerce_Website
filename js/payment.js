@@ -1,12 +1,14 @@
 import { db } from "./firebase-config.js";
-import { showToast } from "./navbar.js?v=20261221-6";
+import { showToast } from "./navbar.js?v=20261223-mobile1";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 let isSubmitting = false;
 
-export function cancelActiveQrPolling() {
+export function cancelActiveQrPolling(nextPaymentMethod = null) {
   const existing = document.getElementById("demoPaymentBackdrop");
   if (existing) existing.remove();
+  isSubmitting = false;
+  if (nextPaymentMethod !== null) resetPayButton(nextPaymentMethod);
 }
 
 function showPaymentError(msg) {
@@ -65,6 +67,11 @@ function clearCheckoutAttemptId(userId) {
   sessionStorage.removeItem(`em_checkout_attempt_${userId}`);
 }
 
+function getOrCreateCheckoutOrderId(userId) {
+  const attemptId = getCheckoutAttemptId(userId);
+  return `ORD-${attemptId.slice(0, 18).toUpperCase()}`;
+}
+
 async function saveDemoOrder({
   user,
   items,
@@ -76,9 +83,12 @@ async function saveDemoOrder({
   txnRef,
   demoMeta = {}
 }) {
+  if (!user?.uid) throw new Error("Please log in before placing an order.");
+  if (!Array.isArray(items) || items.length === 0) throw new Error("Your cart is empty.");
+  if (!address) throw new Error("Please select a delivery address.");
+
   const isCod = paymentMethod === "COD";
-  const attemptId = getCheckoutAttemptId(user.uid);
-  const orderId = `ORD-${attemptId.slice(0, 18).toUpperCase()}`;
+  const orderId = getOrCreateCheckoutOrderId(user.uid);
   const orderRef = doc(db, "orders", orderId);
 
   // If a previous attempt already created this order, avoid re-writing (rules allow create only).
@@ -102,12 +112,12 @@ async function saveDemoOrder({
     state: String(address?.state || ""),
     pincode: String(address?.pincode || "")
   };
-  const safeItems = (Array.isArray(items) ? items : []).map((it) => ({
+  const safeItems = items.map((it) => ({
     productId: String(it?.productId || ""),
     name: String(it?.name || "Product"),
-    price: Number(it?.price || 0),
+    price: Number.isFinite(Number(it?.price)) ? Number(it.price) : 0,
     image: String(it?.image || ""),
-    quantity: Math.max(1, Number(it?.quantity || 1))
+    quantity: Math.max(1, Math.round(Number(it?.quantity || 1)))
   }));
   const finalTxnRef = isCod ? "" : String(txnRef || `TXN_DEMO_${Date.now()}`);
   const safeDemoMeta = {};
@@ -116,6 +126,10 @@ async function saveDemoOrder({
       if (v !== undefined && v !== null) safeDemoMeta[k] = v;
     }
   }
+  const safeSubtotal = Number.isFinite(Number(totals?.subtotal)) ? Number(totals.subtotal) : Number(totals?.total || 0);
+  const safeDiscount = Number.isFinite(Number(totals?.discount)) ? Number(totals.discount) : 0;
+  const safeShipping = Number.isFinite(Number(totals?.shipping)) ? Number(totals.shipping) : 0;
+  const safeTotal = Number.isFinite(Number(totals?.total)) ? Number(totals.total) : Math.max(0, safeSubtotal - safeDiscount + safeShipping);
 
   const demoOrderDoc = {
     orderId,
@@ -125,10 +139,10 @@ async function saveDemoOrder({
     customerMobile: safeAddress.mobile,
     address: safeAddress,
     items: safeItems,
-    subtotal: Number(totals?.subtotal ?? totals?.total ?? 0),
-    discount: Number(totals?.discount || 0),
-    shipping: Number(totals?.shipping || 0),
-    totalAmount: Number(totals?.total || 0),
+    subtotal: safeSubtotal,
+    discount: safeDiscount,
+    shipping: safeShipping,
+    totalAmount: safeTotal,
     couponCode: String(couponCode || ""),
     paymentMethod: String(paymentMethod || "RAZORPAY"),
     paymentStatus: isCod ? "Pending" : (paymentStatus === "Pending" ? "Pending" : "Paid (Demo)"),
@@ -152,6 +166,8 @@ async function saveDemoOrder({
 
   await setDoc(orderRef, demoOrderDoc);
   await setDoc(doc(db, "carts", user.uid), { items: [], updatedAt: serverTimestamp() });
+  const badge = document.getElementById("cartBadge");
+  if (badge) badge.textContent = "0";
   return orderId;
 }
 
@@ -207,7 +223,7 @@ function buildMethodContent(method, amount, orderId, state) {
       </div>
       <div class="demo-field">
         <label for="demoUpiId">Demo UPI ID</label>
-        <input type="text" id="demoUpiId" value="${state.upiId || "demo@upi"}" placeholder="name@upi" />
+        <input type="text" id="demoUpiId" value="${escapeHtml(state.upiId || "demo@upi")}" placeholder="name@upi" />
       </div>
     `;
   }
@@ -241,20 +257,20 @@ function buildMethodContent(method, amount, orderId, state) {
       </div>
       <div class="demo-field">
         <label for="cardName">Cardholder Name</label>
-        <input type="text" id="cardName" placeholder="Test Customer" value="${state.cardName || ""}" />
+        <input type="text" id="cardName" placeholder="Test Customer" value="${escapeHtml(state.cardName || "")}" />
       </div>
       <div class="demo-field">
         <label for="cardNumber">Card Number (Test Only: ${testNo})</label>
-        <input type="text" id="cardNumber" inputmode="numeric" maxlength="19" placeholder="${testNo}" value="${state.cardNumber || ""}" />
+        <input type="text" id="cardNumber" inputmode="numeric" maxlength="19" placeholder="${testNo}" value="${escapeHtml(state.cardNumber || "")}" />
       </div>
       <div class="form-grid-2">
         <div class="demo-field">
           <label for="cardExpiry">Expiry (MM/YY)</label>
-          <input type="text" id="cardExpiry" maxlength="5" placeholder="12/28" value="${state.cardExpiry || ""}" />
+          <input type="text" id="cardExpiry" maxlength="5" placeholder="12/28" value="${escapeHtml(state.cardExpiry || "")}" />
         </div>
         <div class="demo-field">
           <label for="cardCvv">CVV</label>
-          <input type="password" id="cardCvv" inputmode="numeric" maxlength="4" placeholder="123" value="${state.cardCvv || ""}" />
+          <input type="password" id="cardCvv" inputmode="numeric" maxlength="4" placeholder="123" value="${escapeHtml(state.cardCvv || "")}" />
         </div>
       </div>
       <div style="font-size:0.74rem;color:#64748B;">Card number &amp; CVV are never saved to any database.</div>
@@ -322,7 +338,7 @@ function getMethodTitle(method) {
 function openDemoPaymentModal({ user, items, address, totals, couponCode, paymentMethod }) {
   cancelActiveQrPolling();
 
-  let orderId = generateOrderId();
+  let orderId = getOrCreateCheckoutOrderId(user.uid);
   let outcomeRunning = false;
   const state = {
     rzpTab: "UPI",
@@ -341,12 +357,18 @@ function openDemoPaymentModal({ user, items, address, totals, couponCode, paymen
   backdrop.id = "demoPaymentBackdrop";
   backdrop.className = "demo-modal-backdrop";
 
+  const onKeyDown = (e) => {
+    if (e.key === "Escape") closeModal("Payment cancelled.");
+  };
+
   function closeModal(toastMsg = "Payment cancelled.") {
+    document.removeEventListener("keydown", onKeyDown);
     backdrop.remove();
     isSubmitting = false;
     resetPayButton(paymentMethod);
     if (toastMsg) showToast(toastMsg, "warning");
   }
+  document.addEventListener("keydown", onKeyDown);
 
   function validateCurrentInput() {
     const activeMethod = paymentMethod === "RAZORPAY" ? (state.rzpTab === "CARD" ? "CREDIT_CARD" : state.rzpTab) : paymentMethod;
@@ -463,18 +485,26 @@ function openDemoPaymentModal({ user, items, address, totals, couponCode, paymen
       }, 1300);
     } catch (err) {
       outcomeRunning = false;
-      const message = err?.code === 'functions/internal'
-        ? 'Order service is unavailable. Please try again later.'
-        : err?.message || 'Please check your connection and retry.';
+      console.error("Demo order save failed:", err?.code || err?.name || "error", err?.message || "");
+      const code = err?.code ? ` (${err.code})` : "";
+      const message = err?.code === "permission-denied"
+        ? "Permission denied while saving your order. Please sign out, sign back in, and retry."
+        : err?.code === "functions/internal"
+          ? "Order service is unavailable. Please try again later."
+          : `${err?.message || "Could not save your order."}${code}`;
       body.innerHTML = `
         <div class="demo-state-box">
           <div class="demo-state-icon error">!</div>
           <h3 style="color:#DC2626;">Could Not Save Order</h3>
           <p style="font-size:0.86rem;color:#475569;margin:0.45rem 0 1.15rem;">${escapeHtml(message)}</p>
-          <button type="button" id="demoRetrySaveBtn" class="btn btn-primary">Retry</button>
+          <div style="display:flex;gap:0.65rem;justify-content:center;flex-wrap:wrap;">
+            <button type="button" id="demoRetrySaveBtn" class="btn btn-primary">Retry</button>
+            <button type="button" id="demoCloseSaveErrBtn" class="btn btn-outline">Cancel</button>
+          </div>
         </div>
       `;
       body.querySelector("#demoRetrySaveBtn")?.addEventListener("click", renderForm);
+      body.querySelector("#demoCloseSaveErrBtn")?.addEventListener("click", () => closeModal("Order was not saved."));
     }
   }
 
