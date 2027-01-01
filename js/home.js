@@ -211,15 +211,17 @@ async function loadHomeData() {
       return;
     }
 
-    const featured = allProducts.filter((p) => p.featured).slice(0, 8);
+    const featuredPool = allProducts.filter((p) => p.featured);
+    const featured = (featuredPool.length >= 5 ? featuredPool : allProducts).slice(0, 5);
+    const featuredIds = new Set(featured.map((p) => p.id));
     if (featuredGrid) {
-      featuredGrid.innerHTML = featured.length
-        ? featured.map(createProductCard).join("")
-        : allProducts.slice(0, 8).map(createProductCard).join("");
+      featuredGrid.innerHTML = featured.map(createProductCard).join("");
     }
 
+    const latestPool = allProducts.filter((p) => !featuredIds.has(p.id) && !p.franchiseId && !p.franchiseCode);
+    const latestItems = (latestPool.length >= 5 ? latestPool : allProducts.filter((p) => !featuredIds.has(p.id))).slice(0, 5);
     if (latestGrid) {
-      latestGrid.innerHTML = allProducts.slice(0, 8).map(createProductCard).join("");
+      latestGrid.innerHTML = (latestItems.length ? latestItems : allProducts.slice(0, 5)).map(createProductCard).join("");
     }
 
     // Franchise Partner Products Showcase
@@ -231,9 +233,9 @@ async function loadHomeData() {
       franchiseSec.style.display = "block";
     }
 
-    // Category Showcase Sections
+    // Category Showcase Sections (5 cards = 1 full desktop row)
     const renderShowcase = (sectionId, gridId, filterFn) => {
-      const items = allProducts.filter(filterFn).slice(0, 7);
+      const items = allProducts.filter(filterFn).slice(0, 5);
       if (items.length > 0) {
         const sec = document.getElementById(sectionId);
         const grid = document.getElementById(gridId);

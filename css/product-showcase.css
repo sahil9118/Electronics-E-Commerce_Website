@@ -16,11 +16,46 @@
   --em-red: #dc2626;
 }
 
-/* Responsive card grid — full product info & reviews open on long-press / Quick View */
+/* Responsive card grid: 5 per row on desktop, 3 on tablet, 2 on mobile */
 .product-grid {
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.9rem;
   align-items: stretch;
+}
+
+.products-layout .product-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1279px) {
+  .products-layout .product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1179px) {
+  .product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.product-price-row {
+  min-height: 1.9rem;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.price-current {
+  font-size: 1.05rem;
+}
+
+.price-original {
+  font-size: 0.78rem;
+}
+
+.price-off {
+  font-size: 0.74rem;
 }
 
 /* Subtle hint for long-press info & reviews */
@@ -931,7 +966,8 @@
 }
 
 @media (max-width: 768px) {
-  .product-grid {
+  .product-grid,
+  .products-layout .product-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
   }
