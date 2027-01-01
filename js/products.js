@@ -68,6 +68,7 @@ function renderProducts(products) {
           <a href="product-details.html?id=${encodeURIComponent(p.id)}" class="btn btn-primary" draggable="false">View Details</a>
         </div>
         <div class="em-hold-hint">Long-press for details &amp; reviews</div>
+        <button type="button" class="em-wish-btn" data-em-wish="${escapeHtml(p.id)}" aria-label="Save ${escapeHtml(p.name)} to wishlist" aria-pressed="false" title="Wishlist">♡</button>
         <button type="button" class="quick-view-trigger" data-quick-view="${escapeHtml(p.id)}" aria-label="Quick view ${escapeHtml(p.name)}">Quick view</button>
       </div>`;
     })

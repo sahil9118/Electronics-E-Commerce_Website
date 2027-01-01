@@ -232,6 +232,21 @@ function renderFooter() {
         <div>
           <h4>ElectroMart</h4>
           <p style="font-size:0.9rem;line-height:1.7;">Your trusted destination for genuine electronics, laptops, smartphones, and smart gadgets with fast delivery.</p>
+          <div class="footer-social" aria-label="Social links">
+            <a href="contact.html" aria-label="Email support" title="Email support">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+            </a>
+            <a href="about.html" aria-label="About Electro Mart" title="About Electro Mart">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            </a>
+            <a href="track-order.html" aria-label="Track order" title="Track order">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            </a>
+          </div>
+          <form class="footer-newsletter" id="footerNewsletterForm" aria-label="Deal alerts signup">
+            <input type="email" id="footerNewsletterEmail" required placeholder="Your email for deal alerts" />
+            <button type="submit">Notify</button>
+          </form>
         </div>
         <div>
           <h4>Shop</h4>
@@ -267,6 +282,20 @@ function renderFooter() {
       </div>
     </div>
   `;
+
+  document.getElementById("footerNewsletterForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = document.getElementById("footerNewsletterEmail");
+    const email = input?.value.trim() || "";
+    if (!email) return;
+    try {
+      localStorage.setItem("em_newsletter_email", email);
+    } catch {
+      // Ignore storage errors
+    }
+    showToast(`Saved ${email} for deal alerts on this device!`, "success");
+    event.currentTarget.reset();
+  });
 }
 
 export function updateNavbarUserDisplay(fullName, email) {

@@ -121,6 +121,7 @@ function createProductCard(product) {
         <a href="product-details.html?id=${encodeURIComponent(product.id)}" class="btn btn-outline" draggable="false">View</a>
       </div>
       <div class="em-hold-hint">Long-press for details &amp; reviews</div>
+      <button type="button" class="em-wish-btn" data-em-wish="${escapeHtml(product.id)}" aria-label="Save ${escapeHtml(product.name)} to wishlist" aria-pressed="false" title="Wishlist">♡</button>
       <button type="button" class="quick-view-trigger" data-quick-view="${escapeHtml(product.id)}" aria-label="Quick view ${escapeHtml(product.name)}">Quick view</button>
     </div>
   `;

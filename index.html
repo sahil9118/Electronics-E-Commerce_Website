@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ElectroMart — Online Electronics Shopping</title>
-  <link rel="stylesheet" href="css/style.css?v=20270101-fix1" />
+  <link rel="stylesheet" href="css/style.css?v=20270101-ui1" />
   <link rel="stylesheet" href="css/responsive.css?v=20261231-align1" />
   <link rel="stylesheet" href="css/product-showcase.css?v=20261231-qvimg1" />
 </head>
@@ -26,20 +26,29 @@
       </div>
     </section>
 
-    <!-- Premium Promotional Hero Banner -->
+    <!-- Premium Promotional Hero Banner (Auto-sliding) -->
     <section class="hero-section">
       <div class="hero-grid">
         <div class="hero-content">
-          <span class="hero-tag">BIG ELECTRONICS SALE &bull; UP TO 40% OFF</span>
-          <h1>Upgrade Your Tech With Top-Rated Electronics</h1>
-          <p>Shop 100% genuine smartphones, laptops, audio gear, and smart devices with fast delivery, Cash on Delivery, and secure online payments.</p>
+          <span class="hero-tag" id="heroTag">BIG ELECTRONICS SALE &bull; UP TO 40% OFF</span>
+          <h1 id="heroTitle">Upgrade Your Tech With Top-Rated Electronics</h1>
+          <p id="heroDesc">Shop 100% genuine smartphones, laptops, audio gear, and smart devices with fast delivery, Cash on Delivery, and secure online payments.</p>
           <div class="hero-cta">
             <a href="products.html" class="hero-btn-primary">Shop Deals Now &rarr;</a>
             <a href="products.html?category=Smartphones" class="hero-btn-secondary">Explore Smartphones</a>
           </div>
+          <div class="hero-dots" role="group" aria-label="Hero slides">
+            <button type="button" class="hero-dot is-active" aria-label="Slide 1" aria-pressed="true"></button>
+            <button type="button" class="hero-dot" aria-label="Slide 2" aria-pressed="false"></button>
+            <button type="button" class="hero-dot" aria-label="Slide 3" aria-pressed="false"></button>
+          </div>
         </div>
         <div class="hero-visual">
-          <img src="https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=900&q=85" alt="Featured Premium Electronics" />
+          <div class="hero-slide-img">
+            <img class="is-active" src="https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=900&q=85" alt="Featured Premium Electronics" />
+            <img src="https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=85" alt="Next-Gen Laptops & Workstations" loading="lazy" />
+            <img src="https://images.unsplash.com/photo-1505740106531-4243f3831c78?auto=format&fit=crop&w=900&q=85" alt="Audio & Smart Gear" loading="lazy" />
+          </div>
           <div class="hero-glass-card">
             <h3>&#10004; 100% Genuine Warranty</h3>
             <p>Free delivery above ₹999 &bull; Easy returns &bull; Live order tracking</p>
@@ -220,12 +229,26 @@
       </div>
     </section>
 
+    <!-- Customer Support Banner -->
+    <section class="section">
+      <div class="em-support-banner">
+        <div>
+          <h3>Need help choosing the right tech or tracking an order?</h3>
+          <p>Our Electro Mart support team is ready to help with warranty info, returns, and live delivery tracking.</p>
+        </div>
+        <div class="em-support-actions">
+          <a href="track-order.html" class="hero-btn-secondary">Track Order</a>
+          <a href="contact.html" class="hero-btn-primary">Contact Support</a>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <footer id="siteFooter"></footer>
 
   <script type="module" src="js/navbar.js?v=20261231-align1"></script>
-  <script type="module" src="js/home.js?v=20270101-fix1"></script>
-  <script defer src="js/motion.js?v=20261221-1"></script>
+  <script type="module" src="js/home.js?v=20270101-ui1"></script>
+  <script defer src="js/motion.js?v=20270101-ui1"></script>
 </body>
 </html>
