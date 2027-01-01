@@ -281,6 +281,7 @@ img {
   justify-content: center;
   font-size: 1.08rem;
   line-height: 1;
+  margin-right: 0.24rem;
 }
 
 .nav-icon-link:hover {
@@ -598,7 +599,8 @@ img {
 
 /* White Surface Section Cards */
 .section {
-  padding: 0.8rem 0;
+  padding-top: 0.8rem;
+  padding-bottom: 0.8rem;
 }
 
 .section-card {
@@ -1075,7 +1077,7 @@ img {
 @keyframes motionPageIn { from { opacity: .72; transform: translateY(8px); } }
 @keyframes motionCartIn { from { opacity: .7; transform: translateX(20px); } }
 @keyframes motionCartOut { to { opacity: .7; transform: translateX(-20px); } }
-@keyframes motionRise { from { opacity: 0; transform: translateY(17px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes motionRise { from { opacity: 0.92; transform: translateY(8px) scale(.992); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes motionTap { 50% { transform: scale(.96); } }
 @keyframes motionBadgeGlow { 50% { box-shadow: 0 3px 14px rgba(16, 185, 129, .22); } }
 @keyframes motionGradient { 50% { background-position: 100% 50%; } }

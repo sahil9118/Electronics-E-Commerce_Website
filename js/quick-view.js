@@ -10,7 +10,7 @@ import {
   computeReviewStats,
   getReviewsForProduct,
   mountReviewsController
-} from "./product-info-reviews.js?v=20261231-rv2";
+} from "./product-info-reviews.js?v=20270101-pol1";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const HOLD_MS = 400;
@@ -83,7 +83,10 @@ function openPreview(card, product) {
   const stock = Number(product.stock ?? 0);
   const detailsUrl = `product-details.html?id=${encodeURIComponent(product.id)}`;
   const featureItems = extractKeyFeatures(product, 5);
-  const specItems = extractTopSpecs(product, 6);
+  const featureLower = new Set(featureItems.map((f) => String(f).toLowerCase()));
+  const specItems = extractTopSpecs(product, 6).filter(
+    ([k, v]) => !featureLower.has(`${k}: ${v}`.toLowerCase())
+  );
   const warranty = extractWarranty(product);
   const revStats = computeReviewStats(getReviewsForProduct(product.id));
   const rating = revStats.total > 0 ? revStats.average : Number(product.rating || 0);

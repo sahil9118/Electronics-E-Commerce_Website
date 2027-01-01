@@ -597,7 +597,6 @@ export function mountReviewsController(container, product, options = {}) {
             <div class="em-rv-bars">${barsHtml}</div>
             <p style="margin:0;font-size:0.74rem;color:#64748b;">Click any star row to filter reviews.</p>
           </div>
-          ${formHtml}
         </div>
 
         <div>
@@ -626,6 +625,7 @@ export function mountReviewsController(container, product, options = {}) {
               ? `<button type="button" class="btn btn-outline" style="width:100%;margin-top:0.85rem;" data-rv-show-all>View All ${filtered.length} Reviews</button>`
               : ""
           }
+          ${formHtml}
         </div>
       </div>
     `;

@@ -40,8 +40,14 @@
 }
 
 /* Wider Quick View dialog to hold full product info & reviews cleanly */
+.qv-overlay {
+  z-index: 10050 !important;
+  background: rgba(7, 17, 38, 0.72) !important;
+}
 .qv-dialog {
   width: min(820px, 100%) !important;
+  background: #ffffff !important;
+  opacity: 1 !important;
 }
 .qv-image-stage {
   display: flex !important;

@@ -10,7 +10,7 @@ import {
   getReviewsForProduct,
   subscribeToReviews,
   mountReviewsController
-} from "./product-info-reviews.js?v=20261231-rv2";
+} from "./product-info-reviews.js?v=20270101-pol1";
 import {
   doc,
   getDoc,

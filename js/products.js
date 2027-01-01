@@ -6,8 +6,8 @@ import {
   initProductReviewsModal,
   computeReviewStats,
   getReviewsForProduct
-} from "./product-info-reviews.js?v=20261231-rv2";
-import { initQuickView } from "./quick-view.js?v=20261231-rv2";
+} from "./product-info-reviews.js?v=20270101-pol1";
+import { initQuickView } from "./quick-view.js?v=20270101-pol1";
 import { collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 let allProducts = [];
