@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase-config.js";
-import { showToast } from "./navbar.js?v=20261223-mobile1";
+import { showToast } from "./navbar.js?v=20261231-align1";
 import { processCheckoutPayment, cancelActiveQrPolling } from "./payment.js?v=20261231-payfix1";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {

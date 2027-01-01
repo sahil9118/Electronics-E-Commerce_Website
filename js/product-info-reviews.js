@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase-config.js";
 import { escapeHtml } from "./escape.js";
 import { franchiseLogoDataUrl } from "./franchise/logo-generator.js";
-import { showToast } from "./navbar.js?v=20261221-7";
+import { showToast } from "./navbar.js?v=20261231-align1";
 import {
   collection,
   doc,

@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase-config.js";
 import { escapeHtml } from "./escape.js";
-import { showToast } from "./navbar.js?v=20261223-mobile1";
+import { showToast } from "./navbar.js?v=20261231-align1";
 import {
   franchiseBadgeHtml,
   extractWarranty,

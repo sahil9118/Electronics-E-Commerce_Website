@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase-config.js";
 import { escapeHtml } from "./escape.js";
-import { showToast } from "./navbar.js?v=20261221-7";
+import { showToast } from "./navbar.js?v=20261231-align1";
 import {
   franchiseBadgeHtml,
   extractWarranty,
@@ -10,7 +10,7 @@ import {
   getReviewsForProduct,
   subscribeToReviews,
   mountReviewsController
-} from "./product-info-reviews.js?v=20261231-rv1";
+} from "./product-info-reviews.js?v=20261231-rv2";
 import {
   doc,
   getDoc,

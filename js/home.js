@@ -8,7 +8,7 @@ import {
   getReviewsForProduct
 } from "./product-info-reviews.js?v=20261231-rv2";
 import { initQuickView } from "./quick-view.js?v=20261231-rv2";
-import { showToast } from "./navbar.js?v=20261221-7";
+import { showToast } from "./navbar.js?v=20261231-align1";
 import {
   collection,
   getDocs,
@@ -56,9 +56,13 @@ function renderCategories(categories, products = []) {
       const productImage = product?.images?.[0] || product?.image || "";
       const rawImgUrl = cat.image || matchedDefault?.image || productImage;
       // Display full-bleed circle crops for Unsplash fillmax URLs without altering Firestore data.
-      const imgUrl = typeof rawImgUrl === "string" && rawImgUrl.includes("images.unsplash.com/")
-        ? rawImgUrl.replace("fit=fillmax&w=800&h=800&fill-color=ffffff", "fit=crop&w=320&h=320")
-        : rawImgUrl;
+      // Use local TV thumbnail fallback for the mismatched floral Unsplash photo.
+      const isMismatchedTv = categoryName.toLowerCase() === "televisions" && typeof rawImgUrl === "string" && rawImgUrl.includes("photo-1774915506921-905602b5bd08");
+      const imgUrl = isMismatchedTv
+        ? (matchedDefault?.image || productImage)
+        : (typeof rawImgUrl === "string" && rawImgUrl.includes("images.unsplash.com/")
+          ? rawImgUrl.replace("fit=fillmax&w=800&h=800&fill-color=ffffff", "fit=crop&w=320&h=320")
+          : rawImgUrl);
       const fallbackUrl = matchedDefault?.image || productImage;
       const visual = imgUrl
         ? `<span class="category-image"><img src="${escapeHtml(imgUrl)}" data-fallback="${escapeHtml(fallbackUrl)}" alt="${escapeHtml(categoryName)} products" loading="lazy" width="84" height="84" /></span>`
@@ -293,24 +297,11 @@ async function loadHomeData() {
 }
 
 function initScrollReveal() {
-  const sections = document.querySelectorAll("main .section");
-  if (!("IntersectionObserver" in window)) {
-    sections.forEach((s) => s.classList.add("is-visible"));
-    return;
-  }
-  sections.forEach((s) => s.classList.add("reveal"));
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.08 }
-  );
-  sections.forEach((s) => observer.observe(s));
+  // Keep every section immediately visible so fast scrolling never leaves blank gaps.
+  document.querySelectorAll("main .section").forEach((s) => {
+    s.classList.remove("reveal");
+    s.classList.add("is-visible");
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {

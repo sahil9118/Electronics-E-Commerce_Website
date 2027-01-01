@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { showToast } from "./navbar.js?v=20261223-mobile1";
+import { showToast } from "./navbar.js?v=20261231-align1";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 let isSubmitting = false;
