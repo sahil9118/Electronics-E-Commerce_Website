@@ -127,6 +127,22 @@ service cloud.firestore {
         ])
       ) || (
         isOwner(resource.data.userId) && (
+          (resource.data.status in ['Order Placed', 'Order Confirmed', 'Processing']
+            && request.resource.data.status == 'Cancelled'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'cancelReason', 'currentLocation', 'statusHistory', 'updatedAt'
+            ])
+            && (!('cancelReason' in request.resource.data)
+              || (request.resource.data.cancelReason is string && request.resource.data.cancelReason.size() <= 300))
+            && (!('currentLocation' in request.resource.data)
+              || request.resource.data.currentLocation == 'Cancelled')
+            && (!('statusHistory' in request.resource.data)
+              || (request.resource.data.statusHistory is list
+                && request.resource.data.statusHistory.size() <= 50
+                && request.resource.data.statusHistory.hasAll(resource.data.get('statusHistory', []))))
+            && (!('updatedAt' in request.resource.data)
+              || (request.resource.data.updatedAt is timestamp && request.resource.data.updatedAt <= request.time)))
+          ||
           (resource.data.status == 'Delivered'
             && request.resource.data.status == 'Return Requested'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([

@@ -109,7 +109,7 @@ function renderOrderTracking(o) {
     )
     .join("");
 
-  const canCancel = ["Order Placed", "Order Confirmed"].includes(o.status);
+  const canCancel = ["Order Placed", "Order Confirmed", "Processing"].includes(o.status);
   const canReturn = o.status === "Delivered";
   const subtotal = Number(o.subtotal ?? o.totalAmount ?? 0);
   const discount = Number(o.discount || 0);
@@ -267,15 +267,49 @@ function trackOrder(rawOrderId) {
 }
 
 window.cancelTrackedOrder = async () => {
-  if (!currentOrder) return;
+  if (!currentOrder || !currentUser) return;
+  if (!["Order Placed", "Order Confirmed", "Processing"].includes(currentOrder.status)) {
+    return showToast(
+      currentOrder.status === "Cancelled"
+        ? "This order is already cancelled."
+        : "Orders that have been shipped or delivered cannot be cancelled.",
+      "warning"
+    );
+  }
   const reason = prompt("Please enter a reason for cancellation:", "Changed my mind");
   if (reason === null) return;
+  const cleanReason = (reason.trim() || "Cancelled by customer").slice(0, 300);
 
   try {
-    await httpsCallable(functions, "cancelOrder")({ orderId: currentOrder.id, reason: reason.trim() || "Changed my mind" });
-    showToast("Order cancelled successfully.", "info");
-  } catch {
-    showToast("Failed to cancel order.", "error");
+    await updateDoc(doc(db, "orders", currentOrder.id), {
+      status: "Cancelled",
+      cancelReason: cleanReason,
+      currentLocation: "Cancelled",
+      statusHistory: arrayUnion({
+        status: "Cancelled",
+        timestamp: new Date().toISOString(),
+        location: "Online Store",
+        note: `Cancelled by customer: ${cleanReason}`
+      }),
+      updatedAt: serverTimestamp()
+    });
+    addDoc(collection(db, "notifications"), {
+      userId: currentUser.uid,
+      orderId: currentOrder.id,
+      title: "Order Cancelled",
+      message: `Your order ${currentOrder.id} has been cancelled.`,
+      read: false,
+      createdAt: serverTimestamp()
+    }).catch(() => {});
+    showToast("Order cancelled successfully.", "success");
+  } catch (err) {
+    console.error("Tracked order cancel failed:", err?.code || err?.message);
+    showToast(
+      err?.code === "permission-denied"
+        ? "This order can no longer be cancelled online."
+        : "Failed to cancel order. Please try again.",
+      "error"
+    );
   }
 };
 

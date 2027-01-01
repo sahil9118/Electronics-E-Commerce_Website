@@ -354,7 +354,7 @@ exports.cancelOrder = onCall(async (request) => {
       throw new HttpsError("permission-denied", "This order belongs to another account.");
     }
     if (order.status === "Cancelled") return { orderId, alreadyCancelled: true };
-    if (!isAdmin && !["Order Placed", "Order Confirmed"].includes(order.status)) {
+    if (!isAdmin && !["Order Placed", "Order Confirmed", "Processing"].includes(order.status)) {
       throw new HttpsError("failed-precondition", "This order can no longer be cancelled online.");
     }
     if (["Delivered", "Returned", "Refunded"].includes(order.status)) {
