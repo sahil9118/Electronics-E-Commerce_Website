@@ -117,14 +117,21 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.isDemo == true;
-      allow update: if (isAdminArea('orders')
-        && !(request.resource.data.status == 'Cancelled' && resource.data.status != 'Cancelled')) || (
+      allow update: if isAdminArea('orders') || (
         isDelivery()
-        && resource.data.status == 'Shipped'
-        && request.resource.data.status == 'Out for Delivery'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'currentLocation', 'statusHistory', 'updatedAt'
-        ])
+        && (
+          (resource.data.status == 'Shipped'
+            && request.resource.data.status == 'Out for Delivery'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'currentLocation', 'statusHistory', 'updatedAt'
+            ]))
+          ||
+          (resource.data.status == 'Out for Delivery'
+            && request.resource.data.status == 'Delivered'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'currentLocation', 'paymentStatus', 'statusHistory', 'updatedAt'
+            ]))
+        )
       ) || (
         isOwner(resource.data.userId) && (
           (resource.data.status in ['Order Placed', 'Order Confirmed', 'Processing']

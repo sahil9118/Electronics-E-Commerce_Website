@@ -128,9 +128,8 @@
   </div>
 
   <script type="module">
-    import { db, functions } from "../js/firebase-config.js";
+    import { db } from "../js/firebase-config.js";
     import { escapeHtml } from "../js/escape.js";
-    import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
     import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
     import {
       doc,
@@ -214,45 +213,57 @@
     }
 
     async function saveOrderChanges(payload, noteText) {
-      if (payload.status === "Cancelled") {
-        await httpsCallable(functions, "cancelOrder")({ orderId, reason: noteText || "Cancelled by Admin" });
-        notify("Order cancelled and stock restored.");
-        return;
-      }
-      await updateDoc(doc(db, "orders", orderId), {
-        ...payload,
-        statusHistory: arrayUnion({
-          status: payload.status,
-          timestamp: new Date().toISOString(),
-          location: payload.currentLocation || "Fulfillment Center",
-          note: noteText
-        }),
-        updatedAt: serverTimestamp()
-      });
+      const isCancel = payload.status === "Cancelled";
+      const finalPayload = isCancel
+        ? { ...payload, cancelReason: noteText || "Cancelled by Admin", currentLocation: "Cancelled" }
+        : payload;
+      try {
+        await updateDoc(doc(db, "orders", orderId), {
+          ...finalPayload,
+          statusHistory: arrayUnion({
+            status: finalPayload.status,
+            timestamp: new Date().toISOString(),
+            location: finalPayload.currentLocation || "Fulfillment Center",
+            note: noteText
+          }),
+          updatedAt: serverTimestamp()
+        });
 
-      if (currentOrder?.userId) {
-        await addDoc(collection(db, "notifications"), {
-          userId: currentOrder.userId,
-          orderId: currentOrder.orderId,
-          title: `Order ${payload.status}`,
-          message: noteText || `Order ${currentOrder.orderId} is now "${payload.status}".`,
-          read: false,
-          createdAt: serverTimestamp()
-        }).catch(() => {});
+        if (currentOrder?.userId) {
+          await addDoc(collection(db, "notifications"), {
+            userId: currentOrder.userId,
+            orderId: currentOrder.orderId,
+            title: `Order ${finalPayload.status}`,
+            message: noteText || `Order ${currentOrder.orderId} is now "${finalPayload.status}".`,
+            read: false,
+            createdAt: serverTimestamp()
+          }).catch(() => {});
+        }
+        notify(isCancel ? "Order cancelled." : `Order updated to ${finalPayload.status}.`);
+      } catch (err) {
+        console.error("Save order changes failed:", err?.code || err?.message);
+        alert(err?.message || "Failed to update order.");
       }
-      notify(`Order updated to ${payload.status}.`);
     }
 
     async function advanceStage(nextStage) {
       if (nextStage === "Delivered") {
-        const entered = prompt("Enter the customer's 4-digit delivery code:");
+        const entered = prompt("Enter the customer's 4-digit delivery code (or leave blank to confirm admin delivery):", "");
         if (entered === null) return;
-        try {
-          await httpsCallable(functions, "completeDelivery")({ orderId, otp: entered.trim() });
-          notify("Delivery verified and completed.");
-        } catch (error) {
-          alert(error?.message || "Delivery could not be verified.");
+        const code = entered.trim();
+        if (currentOrder?.deliveryOtp && code && code !== String(currentOrder.deliveryOtp)) {
+          alert("Delivery code does not match the customer's 4-digit OTP.");
+          return;
         }
+        const isCod = currentOrder?.paymentMethod === "COD" && currentOrder?.paymentStatus !== "Paid";
+        await saveOrderChanges(
+          {
+            status: "Delivered",
+            currentLocation: `${currentOrder?.address?.city || "Customer"} — Handed to recipient`,
+            ...(isCod ? { paymentStatus: "Paid" } : {})
+          },
+          "Order delivered and confirmed by Admin."
+        );
         return;
       }
 

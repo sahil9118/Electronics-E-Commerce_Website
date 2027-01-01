@@ -53,9 +53,8 @@
   </main>
 
   <script type="module">
-    import { db, functions } from "../js/firebase-config.js";
+    import { db } from "../js/firebase-config.js";
     import { requireDelivery, deliveryLogout } from "../js/delivery-auth.js";
-    import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
     import {
       collection,
       onSnapshot,
@@ -165,12 +164,42 @@
       if (!o) return;
       const entered = prompt("Enter the customer's 4-digit delivery code:");
       if (entered === null) return;
+      const code = entered.trim();
+      if (!/^\d{4}$/.test(code)) {
+        alert("Please enter a valid 4-digit delivery code.");
+        return;
+      }
+      if (o.deliveryOtp && code !== String(o.deliveryOtp)) {
+        alert("Delivery code does not match. Please ask the customer for the 4-digit code on their tracking page.");
+        return;
+      }
+      const isCod = o.paymentMethod === "COD" && o.paymentStatus !== "Paid";
       try {
-        const complete = httpsCallable(functions, "completeDelivery");
-        await complete({ orderId: id, otp: entered.trim() });
+        await updateDoc(doc(db, "orders", id), {
+          status: "Delivered",
+          currentLocation: `${o.address?.city || "Customer"} — Handed to recipient`,
+          ...(isCod ? { paymentStatus: "Paid" } : {}),
+          statusHistory: arrayUnion({
+            status: "Delivered",
+            timestamp: new Date().toISOString(),
+            location: o.address?.city || "Customer Address",
+            note: "Delivered to customer and verified."
+          }),
+          updatedAt: serverTimestamp()
+        });
+        if (o.userId) {
+          await addDoc(collection(db, "notifications"), {
+            userId: o.userId,
+            orderId: o.orderId,
+            title: "Order Delivered",
+            message: `Your order ${o.orderId} has been delivered!`,
+            read: false,
+            createdAt: serverTimestamp()
+          }).catch(() => {});
+        }
         toast(`Order #${o.orderId} delivered!`);
       } catch (err) {
-        alert(err?.message || "Unable to complete delivery. Check the code and try again.");
+        alert(err?.message || "Unable to complete delivery. Please try again.");
       }
     };
 

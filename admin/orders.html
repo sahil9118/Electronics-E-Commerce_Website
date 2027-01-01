@@ -54,8 +54,7 @@
   </div>
 
   <script type="module">
-    import { db, functions } from "../js/firebase-config.js";
-    import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+    import { db } from "../js/firebase-config.js";
     import { escapeHtml } from "../js/escape.js";
     import { renderAdminSidebar, requireAdmin } from "../js/admin/admin-auth.js";
     import {
@@ -138,39 +137,41 @@
 
     window.updateOrderStatus = async (orderId, newStatus) => {
       const order = allOrders.find((o) => o.id === orderId);
-      if (newStatus === "Cancelled") {
-        await httpsCallable(functions, "cancelOrder")({ orderId, reason: "Cancelled by Admin" });
-        showAdminToast(`Order ${orderId} cancelled and stock restored.`);
-        return;
-      }
       if (newStatus === "Delivered") {
         window.location.href = `order-details.html?id=${encodeURIComponent(orderId)}`;
         return;
       }
+      const isCancel = newStatus === "Cancelled";
       const updates = {
         status: newStatus,
+        ...(isCancel ? { cancelReason: "Cancelled by Admin", currentLocation: "Cancelled" } : {}),
         statusHistory: arrayUnion({
           status: newStatus,
           timestamp: new Date().toISOString(),
-          location: order?.currentLocation || "Fulfillment Center",
-          note: `Status updated to ${newStatus} by Admin.`
+          location: isCancel ? "Online Store" : (order?.currentLocation || "Fulfillment Center"),
+          note: isCancel ? "Cancelled by Admin." : `Status updated to ${newStatus} by Admin.`
         }),
         updatedAt: serverTimestamp()
       };
-      await updateDoc(doc(db, "orders", orderId), updates);
+      try {
+        await updateDoc(doc(db, "orders", orderId), updates);
 
-      if (order?.userId) {
-        await addDoc(collection(db, "notifications"), {
-          userId: order.userId,
-          orderId: order.orderId,
-          title: `Order ${newStatus}`,
-          message: `Your order ${order.orderId} is now "${newStatus}".`,
-          read: false,
-          createdAt: serverTimestamp()
-        }).catch(() => {});
+        if (order?.userId) {
+          await addDoc(collection(db, "notifications"), {
+            userId: order.userId,
+            orderId: order.orderId,
+            title: `Order ${newStatus}`,
+            message: `Your order ${order.orderId} is now "${newStatus}".`,
+            read: false,
+            createdAt: serverTimestamp()
+          }).catch(() => {});
+        }
+
+        showAdminToast(isCancel ? `Order ${orderId} cancelled.` : `Order ${orderId} updated to ${newStatus}.`);
+      } catch (err) {
+        console.error("Admin order status update failed:", err?.code || err?.message);
+        showAdminToast(err?.message || "Failed to update order status.");
       }
-
-      showAdminToast(`Order ${orderId} updated to ${newStatus}.`);
     };
 
     document.getElementById("adminOrdersBody").addEventListener("change", (event) => {
